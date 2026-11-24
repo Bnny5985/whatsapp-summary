@@ -1,6 +1,6 @@
 # Android app for WhatsApp Summary — design
 
-Date: 2026-11-24. Status: draft for the owner's approval.
+Date: 2026-11-24. Status: approved by the owner on 2026-11-24 (including both accounts below).
 
 ## Intent
 
@@ -162,7 +162,7 @@ end-to-end encryption keeps the relay blind, which is the real meaning of "no th
 - The engine restarts with exit code 3 after some settings; the relay client simply reconnects and phones
   see "מתחבר…" for a few seconds.
 
-## Open questions for the owner
+## Owner decisions (approved 2026-11-24)
 
 1. **Relay account:** the relay runs free on Cloudflare but needs a Cloudflare account in the owner's name
    (deployed once). Alternative: a small server of his own (~15 ₪/month).

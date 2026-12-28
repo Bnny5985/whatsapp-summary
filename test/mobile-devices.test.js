@@ -105,3 +105,13 @@ test('device names are trimmed and capped at 40 characters', () => {
   d.checkPairing(codeOf(qr), generateKeyPair().publicKey, `  ${'א'.repeat(60)}  `);
   assert.strictEqual(d.pending().name.length, 40);
 });
+
+test('identity has a stable 64-hex PC secret for the relay, and the QR never contains it', () => {
+  const file = tmpFile();
+  const d = createDevices({ file });
+  const { pcSecret } = d.identity();
+  assert.match(pcSecret, /^[0-9a-f]{64}$/);
+  assert.strictEqual(createDevices({ file }).identity().pcSecret, pcSecret);
+  assert.ok(!d.startPairing({ relayUrl: RELAY }).qr.includes(pcSecret));
+  assert.strictEqual(d.identity().roomId, require('../relay/room').roomIdFor(pcSecret));
+});

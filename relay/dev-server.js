@@ -6,7 +6,6 @@ const { createRoom, checkPcSecret, ROOM_ID_RE, MAX_FRAME, PENDING_MS } = require
 
 function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
   const rooms = new Map();
-  const pcHashes = new Map(); // room id -> registered PC secret hash (the Worker keeps it in storage)
   const sweeper = setInterval(() => { for (const r of rooms.values()) r.sweep(); }, PENDING_MS / 2);
   sweeper.unref();
   const server = http.createServer((req, res) => {
@@ -26,9 +25,7 @@ function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
     }
     const id = m[1];
     if (role === 'pc') {
-      const auth = checkPcSecret(pcHashes.get(id) || null, url.searchParams.get('secret'));
-      if (!auth.ok) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
-      if (auth.registered) pcHashes.set(id, auth.hash);
+      if (!checkPcSecret(id, url.searchParams.get('secret'))) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       if (!rooms.has(id)) rooms.set(id, createRoom());

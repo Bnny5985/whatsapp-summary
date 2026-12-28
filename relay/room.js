@@ -3,8 +3,8 @@
 // No I/O here: the Node test relay (dev-server.js) and the Cloudflare Durable Object (worker.mjs) wrap it.
 //
 // Availability rules (the encryption already protects content):
-// - The PC slot needs the room's PC secret (registered by the first PC connection, checked by the transport
-//   with checkPcSecret), so someone who only knows the room id cannot kick the PC out.
+// - The room id is derived from the PC's secret (roomIdFor), and the PC slot needs that secret
+//   (checkPcSecret). The relay stores nothing, and someone who only knows the room id can never take the PC slot.
 // - A phone counts towards MAX_PHONES only after the PC confirms it (PC sends 'hello' with its connId after a
 //   good handshake). Unconfirmed phones wait at most PENDING_MS, and when MAX_PENDING are waiting the oldest
 //   is pushed out, so idle connections cannot fill the room.
@@ -25,13 +25,12 @@ function randomConnId() {
   return Buffer.from(b);
 }
 
-// storedHash: hex SHA-256 of the registered PC secret, or null for a room no PC has used yet.
-function checkPcSecret(storedHash, secret) {
-  if (!PC_SECRET_RE.test(String(secret || ''))) return { ok: false };
-  const hash = crypto.createHash('sha256').update(String(secret)).digest('hex');
-  if (!storedHash) return { ok: true, hash, registered: true };
-  const ok = crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(storedHash, 'hex'));
-  return { ok, hash };
+// Room id = first 128 bits of SHA-256("wasum-room:" + PC secret). Only the PC knows the secret.
+const roomIdFor = (secret) => crypto.createHash('sha256').update(`wasum-room:${secret}`).digest('hex').slice(0, 32);
+
+function checkPcSecret(roomId, secret) {
+  if (!PC_SECRET_RE.test(String(secret || '')) || !ROOM_ID_RE.test(String(roomId || ''))) return false;
+  return crypto.timingSafeEqual(Buffer.from(roomIdFor(secret), 'hex'), Buffer.from(roomId, 'hex'));
 }
 
 // A peer is { send(buf), close(), mark?(state) }. mark('confirmed' | 'evicted') lets the Durable Object
@@ -99,13 +98,13 @@ function createRoom({ now = Date.now } = {}) {
     };
   }
 
-  function attachPhone(peer, { connId = null, restore = false, confirmed = false } = {}) {
+  function attachPhone(peer, { connId = null, restore = false, confirmed = false, at = null } = {}) {
     sweep();
     const waiting = [...phones.entries()].filter(([, p]) => !p.confirmed).sort((a, b) => a[1].at - b[1].at);
     if (!confirmed && waiting.length >= MAX_PENDING) dropPhone(waiting[0][0]);
     const id = connId ? Buffer.from(connId) : randomConnId();
     const key = id.toString('hex');
-    phones.set(key, { connId: id, peer, confirmed, at: now() });
+    phones.set(key, { connId: id, peer, confirmed, at: at ?? now() });
     touch();
     if (!restore && pc) {
       pc.send(envelope('hello', id));
@@ -138,4 +137,4 @@ function createRoom({ now = Date.now } = {}) {
   };
 }
 
-module.exports = { createRoom, checkPcSecret, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, ROOM_ID_RE };
+module.exports = { createRoom, checkPcSecret, roomIdFor, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, ROOM_ID_RE };

@@ -1,7 +1,7 @@
 // One relay room: forwards opaque frames between a PC and up to 5 phones, reading only the envelope.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createRoom, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, checkPcSecret } = require('../relay/room');
+const { createRoom, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, checkPcSecret, roomIdFor } = require('../relay/room');
 const { startDevRelay } = require('../relay/dev-server');
 const { envelope, openEnvelope } = require('../mobile/frames');
 
@@ -60,6 +60,15 @@ test('unconfirmed phones never fill the room: the oldest waiting one is pushed o
   assert.ok(!fresh.closed);
 });
 
+test('a phone restored with its old connect time is swept on time', () => {
+  let t = 10 * PENDING_MS;
+  const room = createRoom({ now: () => t });
+  const p = peer();
+  room.attachPhone(p, { restore: true, at: t - PENDING_MS - 1 });
+  room.sweep();
+  assert.ok(p.closed);
+});
+
 test('a phone the PC never confirms is closed after the waiting time', () => {
   let t = 0;
   const room = createRoom({ now: () => t });
@@ -71,19 +80,19 @@ test('a phone the PC never confirms is closed after the waiting time', () => {
   assert.ok(p.closed);
 });
 
-test('PC secret: first connection registers it, a different one is refused', () => {
+test('PC secret: only the secret the room id was made from opens the PC slot', () => {
   const A = 'a'.repeat(64); const B = 'b'.repeat(64);
-  const first = checkPcSecret(null, A);
-  assert.ok(first.ok && first.hash);
-  assert.ok(checkPcSecret(first.hash, A).ok);
-  assert.ok(!checkPcSecret(first.hash, B).ok);
-  assert.ok(!checkPcSecret(null, '').ok);
-  assert.ok(!checkPcSecret(null, 'short').ok);
+  const room = roomIdFor(A);
+  assert.match(room, /^[0-9a-f]{32}$/);
+  assert.ok(checkPcSecret(room, A));
+  assert.ok(!checkPcSecret(room, B));
+  assert.ok(!checkPcSecret(room, ''));
+  assert.ok(!checkPcSecret(room, 'short'));
 });
 
 test('dev relay: a PC with the wrong secret is refused and the real PC stays', async () => {
   const relay = await startDevRelay({ port: 0 });
-  const room = 'cd'.repeat(16);
+  const room = roomIdFor('a'.repeat(64));
   const open = (q) => new Promise((resolve) => {
     const ws = new WebSocket(`${relay.url}/room/${room}?${q}`);
     ws.onopen = () => resolve({ ws, open: true });
@@ -168,7 +177,7 @@ test('PC bye for a phone disconnects that phone', () => {
 
 test('dev relay: two real WebSocket clients exchange a frame', async () => {
   const relay = await startDevRelay({ port: 0 });
-  const room = 'ab'.repeat(16);
+  const room = roomIdFor('a'.repeat(64));
   const open = (role) => new Promise((resolve, reject) => {
     const ws = new WebSocket(`${relay.url}/room/${room}?role=${role}`);
     ws.binaryType = 'arraybuffer';

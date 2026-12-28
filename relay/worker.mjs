@@ -3,7 +3,6 @@
 import roomLib from './room.js';
 
 const { createRoom, checkPcSecret, ROOM_ID_RE } = roomLib;
-const IDLE_MS = 90 * 24 * 60 * 60 * 1000; // rooms idle 90 days are dropped
 const OPEN = 1;
 
 export default {
@@ -47,7 +46,7 @@ export class Room {
     };
     const h = a.role === 'pc'
       ? this.room.attachPc(peer, { restore })
-      : this.room.attachPhone(peer, { restore, connId: Buffer.from(a.connId, 'hex'), confirmed: a.state === 'confirmed' });
+      : this.room.attachPhone(peer, { restore, connId: Buffer.from(a.connId, 'hex'), confirmed: a.state === 'confirmed', at: a.seq });
     this.handles.set(ws, h);
     return h;
   }
@@ -55,13 +54,9 @@ export class Room {
   async fetch(request) {
     const url = new URL(request.url);
     const role = url.searchParams.get('role');
-    if (role === 'pc') {
-      // The first PC to use this room registers its secret; later PC connections must present the same one.
-      const stored = (await this.ctx.storage.get('pc_hash')) || null;
-      const auth = checkPcSecret(stored, url.searchParams.get('secret'));
-      if (!auth.ok) return new Response('forbidden', { status: 403 });
-      if (auth.registered) await this.ctx.storage.put('pc_hash', auth.hash);
-    }
+    const roomId = url.pathname.split('/')[2];
+    // The room id is derived from the PC secret: only the real PC can take the PC slot. Nothing is stored.
+    if (role === 'pc' && !checkPcSecret(roomId, url.searchParams.get('secret'))) return new Response('forbidden', { status: 403 });
     const [client, server] = Object.values(new WebSocketPair());
     // A phone's connId must survive hibernation, so it is made here and kept in the socket's attachment.
     const connId = role === 'phone' ? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('') : '';
@@ -69,7 +64,6 @@ export class Room {
     server.serializeAttachment({ role, connId, seq: Date.now(), state: 'waiting' });
     this.room.sweep();
     this.attach(server, false);
-    await this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -77,6 +71,8 @@ export class Room {
     const h = this.handles.get(ws);
     if (!h) return;
     if (typeof message === 'string') return this.evict(ws);
+    this.room.sweep(); // unconfirmed phones past their waiting time are closed on any activity
+    if (!this.handles.has(ws)) return;
     h.onFrame(Buffer.from(message));
   }
 
@@ -88,9 +84,4 @@ export class Room {
 
   webSocketError(ws) { this.webSocketClose(ws); }
 
-  // Unused rooms are dropped (the PC secret too: a PC that comes back after 90+ days registers again).
-  async alarm() {
-    if (this.ctx.getWebSockets().length) return this.ctx.storage.setAlarm(Date.now() + IDLE_MS);
-    await this.ctx.storage.deleteAll();
-  }
 }

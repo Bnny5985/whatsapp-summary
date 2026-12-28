@@ -1,10 +1,11 @@
-// The PC's identity for the phone link (room id + X25519 key pair), QR pairing, and the paired phones.
+// The PC's identity for the phone link (room id, relay secret for the PC slot, X25519 key pair), QR pairing, and the paired phones.
 // Stored in the data folder (mobile.json, owner-only file mode), never in the repository.
 // The one-time pairing code lives only in memory: it is shown in the QR and burned after one use.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { generateKeyPair, keyPairFromPrivate } = require('./noise');
+const { roomIdFor } = require('../relay/room');
 
 const PAIRING_MS = 5 * 60 * 1000;
 const NAME_MAX = 40;
@@ -19,12 +20,13 @@ function createDevices({ file, now = Date.now }) {
   function load() {
     if (state) return state;
     try { state = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { state = null; }
-    if (!state || !state.room_id || !state.private_key) {
+    if (!state || !state.private_key || !/^[0-9a-f]{64}$/.test(state.pc_secret || '')) {
       const kp = generateKeyPair();
-      state = { room_id: crypto.randomBytes(16).toString('hex'), private_key: b64u(kp.privateKey), devices: [] };
-      save();
+      state = { pc_secret: crypto.randomBytes(32).toString('hex'), private_key: b64u(kp.privateKey), devices: [] };
     }
     if (!Array.isArray(state.devices)) state.devices = [];
+    // The room id is derived from the PC secret, so the relay can check the PC without storing anything.
+    if (state.room_id !== roomIdFor(state.pc_secret)) { state.room_id = roomIdFor(state.pc_secret); save(); }
     return state;
   }
   function save() {
@@ -37,7 +39,7 @@ function createDevices({ file, now = Date.now }) {
   function identity() {
     const s = load();
     const kp = keyPairFromPrivate(Buffer.from(s.private_key, 'base64url'));
-    return { roomId: s.room_id, publicKey: kp.publicKey, privateKey: kp.privateKey };
+    return { roomId: s.room_id, pcSecret: s.pc_secret, publicKey: kp.publicKey, privateKey: kp.privateKey };
   }
 
   function startPairing({ relayUrl }) {

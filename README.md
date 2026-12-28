@@ -135,7 +135,14 @@
 
 ## שלב 8: לראות את התוכנה בטלפון
 
-אפשר לפתוח את התוכנה מהטלפון, **גם מחוץ לבית**, בצורה פרטית ומאובטחת. משתמשים באפליקציה חינמית בשם **Tailscale**: היא יוצרת "רשת פרטית" רק בין המכשירים שלך. אף אחד אחר לא יכול להיכנס, והתוכנה לא נחשפת לאינטרנט.
+יש שתי דרכים לפתוח את התוכנה מהטלפון, **גם מחוץ לבית**:
+
+- **אפליקציית הטלפון (אנדרואיד, בפיתוח):** סורקים פעם אחת קוד QR מהמחשב, והטלפון מחובר. החיבור **מוצפן מקצה לקצה**: רק הטלפון והמחשב יכולים לקרוא את המידע, והשרת שבאמצע (שרת ממסר קטן בחשבון Cloudflare שלכם, בחינם) מעביר רק מידע מוצפן. האפליקציה **לא תופסת את מקום ה-VPN**. בתוכנה: הגדרות ← גישה מהטלפון ← **"➕ חבר טלפון"**, סורקים, ובמחשב לוחצים **"אשר"**. אפשר לנתק טלפון בכל רגע בכפתור **"נתק"**. הקמת שרת הממסר מוסברת בתיקייה [relay](relay/README.md).
+- **Tailscale (עובד כבר היום):** מוסבר מיד למטה.
+
+### הדרך עם Tailscale
+
+משתמשים באפליקציה חינמית בשם **Tailscale**: היא יוצרת "רשת פרטית" רק בין המכשירים שלך. אף אחד אחר לא יכול להיכנס, והתוכנה לא נחשפת לאינטרנט.
 
 ההגדרה נעשית פעם אחת, בערך 5 דקות. בתוכנה: הגדרות ← **גישה מהטלפון**. המסך מראה בכל רגע מה כבר עשית ומה השלב הבא.
 
@@ -176,7 +183,7 @@
   - **משולב:** סיכומים כבדים יכולים לעבור לספק ענן, רק לפי ההרשאות שנתתם.
   - **ידני:** ענן רק כשאתם מבקשים עכשיו (שאלה או סיכום מלא). כל השאר נשאר במחשב.
 - לכל שיחה אפשר לסמן **"מקומי בלבד"**, ושיחות פרטיות נשלחות רק לספק שסימנתם אצלו שמותר.
-- **הגישה מהטלפון** פתוחה רק לחשבון ה-Tailscale שלך, דרך חיבור מוצפן. התוכנה לא פתוחה לאינטרנט.
+- **הגישה מהטלפון** פתוחה רק לחשבון ה-Tailscale שלך, או לטלפונים שאישרת במחשב אחרי סריקת QR (מוצפן מקצה לקצה). התוכנה לא פתוחה לאינטרנט, וטלפון אף פעם לא יכול לשנות הגדרות ששמורות למחשב עצמו.
 - **מפתחות ה-API** נשמרים רק במחשב, ונשלחים רק לכתובת שהם נשמרו בשבילה.
 - **גיבוי אוטומטי** של קובץ הנתונים פעם ביום (נשמרים 7 אחרונים).
 
@@ -264,6 +271,8 @@ cd app && npm test
 | `providers.js`, `router.js` | cloud providers with privacy rules; small "agent" model for simple jobs |
 | `care.js`, `feeding.js` | trackers (medicines, feeding, pets, plants) and the meal-message parser |
 | `remote.js` | phone access through `tailscale serve` (only the owner's Tailscale login is let in) |
+| `mobile/` | phone app link: Noise IK (`noise.js`), frames, paired devices and QR pairing, the engine's relay client and web bridge (`link.js`), a reference phone client used by the tests |
+| `relay/` | the relay: a Cloudflare Worker + Durable Object (`worker.mjs`), shared room rules (`room.js`), a Node dev relay for tests |
 | `scripts/build-engine.js` | collects what the installed app needs into `build/engine` |
 
 ### Security model
@@ -273,6 +282,10 @@ cd app && npm test
   owner's Tailscale login (`WEB_ALLOWED_TS_USER`) is accepted. Any relayed request (a `*.ts.net` Host or
   forwarding headers) counts as remote whatever its `Host` says, is refused while phone access is off, and can
   never change settings that are limited to the computer itself.
+- The phone app link is end-to-end encrypted (`Noise_IK_25519_ChaChaPoly_SHA256`, keys pinned by a QR code that is
+  valid 5 minutes, single use, and needs approval on the PC). The relay only forwards ciphertext. The PC slot of a
+  room needs the PC's secret (the room id is derived from it), and the relay address must be `wss://`. Inside the
+  tunnel, phone requests are replayed into the dashboard with a per-process token; they are never "this computer".
 - Secrets (API keys, Telegram token, WhatsApp login keys) live in the per-user data folder, never in the repository.
 - Privacy mode `local` blocks every request to a non-local model, including the main model and cloud transcription.
 

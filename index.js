@@ -1644,6 +1644,8 @@ async function getOwnerId() {
 }
 
 async function notifyOwner(text, extra) {
+  // Paired phones (the phone app) get every notice too, as plain text; Telegram stays optional.
+  try { phoneLink.notify(phoneLinkLib.stripHtml(text)); } catch (err) { logError('Phone notice failed:', err.message); }
   if (!tg.isConfigured()) return;
   const id = await getOwnerId();
   if (!id) return;
@@ -2101,19 +2103,31 @@ async function systemStatus() {
   for (const c of llm.status()) if (!c.ready) problems.push({ level: 'warn', text: `ספק הענן ${c.name} לא זמין כרגע`, detail: c.last_error, fix: 'cloud', fix_label: 'הגדרות ספקים' });
   if (!backup) problems.push({ level: 'warn', text: 'עוד לא נעשה גיבוי', fix: 'backup', fix_label: 'גבה עכשיו' });
   else if (!backup.ok) problems.push({ level: 'bad', text: 'הגיבוי האחרון נכשל', detail: backup.error, fix: 'backup', fix_label: 'נסה שוב' });
+  const pl = phoneLink.status();
+  if (pl.relay && pl.state !== 'online' && phoneDevices.list().length) problems.push({ level: 'warn', text: 'אין חיבור לשרת הממסר: אפליקציית הטלפון לא תגיע למחשב', fix: 'phone', fix_label: 'גישה מהטלפון' });
   if (tg.isConfigured() && !(await db.getSetting('telegram_owner_id'))) problems.push({ level: 'warn', text: 'בוט הטלגרם עוד לא אומת', fix: 'telegram', fix_label: 'חיבור טלגרם' });
   return {
     whatsapp: { ...wa, last_message_at: lastMsg },
     models: { engine: process.env.LOCAL_ENGINE || 'external', main: LLM_MODEL, agent: router.model, agent_jobs: router.jobs, servers: ai.servers, cloud: llm.status(), privacy: process.env.PRIVACY_MODE || 'hybrid' },
     storage: { work_db: size('whatsapp_history.db') + size('whatsapp_history.db-wal'), archive_db: size('archive.db') + size('archive.db-wal'), archive, data_dir: dataPath('') },
     backup,
+    phone: { ...pl, phones: phoneDevices.list().length },
     uptime_sec: Math.round(process.uptime()),
     memory_mb: Math.round(process.memoryUsage().rss / 2 ** 20),
     problems,
   };
 }
 
-require('./web').startWebServer({ waLink: () => waLink, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models: { big: LLM_MODEL, extract: EXTRACT_MODEL, vision: VISION_MODEL }, llm, log, logError, careApi, partnerApi, localai, systemStatus, backupNow, notifyOwner });
+// Phone app link: end-to-end encrypted through the relay (mobile/). Off until a relay address is set.
+const phoneLinkLib = require('./mobile/link');
+const phoneDevices = require('./mobile/devices').createDevices({ file: dataPath('mobile.json') });
+const phoneLink = phoneLinkLib.createLink({
+  devices: phoneDevices, relayUrl: process.env.MOBILE_RELAY_URL || '', port: Number(process.env.WEB_PORT || 3000),
+  log, logError, noticesFile: dataPath('mobile-notices.json'),
+});
+phoneLink.start();
+
+require('./web').startWebServer({ mobile: { link: phoneLink, devices: phoneDevices }, waLink: () => waLink, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models: { big: LLM_MODEL, extract: EXTRACT_MODEL, vision: VISION_MODEL }, llm, log, logError, careApi, partnerApi, localai, systemStatus, backupNow, notifyOwner });
 
 // Baileys path: resolves with a client of the same shape once this computer is linked and connected.
 function launchBaileys() {

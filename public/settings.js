@@ -502,12 +502,29 @@
     $('#tgOff', el)?.addEventListener('click', async () => { if (!confirm('לנתק את בוט הטלגרם?')) return; restarting(await post('/api/settings/telegram', { token: '' }), $('#tgMsg', el)); });
   };
 
-  /* ---------- phone access (Tailscale) ---------- */
+  /* ---------- phone access: the phone app (end-to-end encrypted relay), Tailscale as the advanced way ---------- */
   RENDER.phone = async (el) => {
-    const s = await api('/api/remote');
+    const [mo, s] = await Promise.all([api('/api/mobile').catch(() => null), api('/api/remote')]);
     const step = (n, done, title, body) => `<div class="st-sec ${done ? '' : 'st-rec'}"><h4>${done ? '✅' : `${n}.`} ${title}</h4>${body}</div>`;
     const onPc = s.local;
-    el.innerHTML = head('גישה מהטלפון', 'כך פותחים את התוכנה מהטלפון, גם מחוץ לבית. משתמשים ב-Tailscale: אפליקציה חינמית שמחברת בצורה פרטית ומוצפנת בין המחשב לטלפון שלך. רק המכשירים שלך, עם החשבון שלך, יכולים להיכנס.') + `
+    const at = (ms) => when(Math.round((ms || 0) / 1000));
+    const relayField = (value) => `<div class="st-row"><input class="field" id="moRelay" dir="ltr" style="flex:1;min-width:220px" placeholder="wss://wasum-relay.example.workers.dev" value="${esc(value || '')}">
+      <button class="btn btn-sm ${value ? '' : 'btn-primary'}" type="button" id="moRelaySave">שמור</button></div>`;
+    const app = !mo ? '' : `<div class="st-sec"><h4>📱 אפליקציית הטלפון</h4>
+      <p class="meta">החיבור מוצפן מקצה לקצה: רק הטלפון שלך והמחשב יכולים לקרוא את המידע. השרת שבאמצע מעביר רק מידע מוצפן. האפליקציה לא תופסת את מקום ה-VPN ועובדת גם מחוץ לבית.</p>
+      ${mo.relay
+        ? `<p class="meta" style="margin:0 0 10px">${mo.state === 'online' ? '🟢 מחובר לשרת הממסר' : mo.state === 'connecting' ? '🟡 אין חיבור לשרת הממסר, מנסה שוב…' : '⚪ החיבור כבוי'}${mo.phones_online ? ` · ${mo.phones_online} מחוברים עכשיו` : ''}</p>
+           ${onPc ? '<div class="st-row"><button class="btn btn-primary" type="button" id="moPair">➕ חבר טלפון</button></div><div id="moQr"></div>' : ''}`
+        : (onPc ? `<p class="meta">קודם מגדירים את כתובת שרת הממסר (פעם אחת). ההסבר נמצא בתיקייה relay של התוכנה.</p><label class="meta" for="moRelay">כתובת שרת הממסר</label>${relayField('')}`
+          : '<p class="meta">שרת הממסר עוד לא הוגדר. מגדירים אותו מהמחשב.</p>')}
+      ${mo.devices.length ? `<h4 style="margin-top:14px">טלפונים מחוברים</h4>${mo.devices.map((d) => `<div class="st-row"><b>${esc(d.name)}</b>
+          <span class="meta">חובר ${at(d.paired_at)} · נראה לאחרונה ${at(d.last_seen)}</span>
+          ${onPc ? `<button class="btn btn-ghost btn-sm" type="button" data-morevoke="${esc(d.id)}">נתק</button>` : ''}</div>`).join('')}` : ''}
+      ${mo.relay && onPc ? `<details style="margin-top:12px"><summary class="meta">שינוי כתובת שרת הממסר</summary>${relayField(mo.relay)}</details>` : ''}
+      <div class="st-row"><span class="st-msg" id="moMsg"></span></div></div>`;
+    el.innerHTML = head('גישה מהטלפון', 'כך פותחים את התוכנה מהטלפון, גם מחוץ לבית.') + app + `
+      <details class="st-sec" ${s.url || !mo ? 'open' : ''}><summary><b>דרך מתקדמת: Tailscale</b></summary>
+      <p class="meta">Tailscale היא אפליקציה חינמית שמחברת בצורה פרטית ומוצפנת בין המחשב לטלפון. היא תופסת בטלפון את מקום ה-VPN. רק המכשירים שלך, עם החשבון שלך, יכולים להיכנס.</p>
       ${step(1, s.installed, 'מתקינים את Tailscale במחשב', s.installed ? '<p class="meta" style="margin:0">מותקן.</p>'
         : `<p class="meta">לוחצים על הכפתור, מורידים את הגרסה ל-Windows ומתקינים כמו כל תוכנה. בסוף ההתקנה נפתח חלון התחברות: מתחברים עם חשבון Google (או Microsoft / Apple). זה בחינם.</p>
            <a class="btn btn-primary" href="${esc(s.download)}" target="_blank" rel="noopener">⬇ הורדת Tailscale</a>`)}
@@ -527,11 +544,37 @@
           <li>פותחים בדפדפן (Chrome או Safari) את הכתובת${s.url ? ` <b dir="ltr">${esc(s.url)}</b>` : ' שתופיע כאן אחרי ההפעלה'}.</li>
           <li>כדי שיהיה אייקון כמו אפליקציה: בתפריט הדפדפן בוחרים <b>הוספה למסך הבית</b>.</li>
         </ol><p class="meta" style="margin:8px 0 0">המחשב צריך להיות דלוק והתוכנה פועלת (היא עולה לבד עם Windows).</p>`)}
-      <div class="st-row"><button class="btn btn-ghost btn-sm" type="button" id="rmRe">בדוק שוב</button><span class="st-msg" id="rmMsg"></span></div>`;
+      <div class="st-row"><button class="btn btn-ghost btn-sm" type="button" id="rmRe">בדוק שוב</button><span class="st-msg" id="rmMsg"></span></div></details>`;
+
+    // Pairing: show the QR, then poll every 2 s for a phone that asks to pair, until approved, rejected or expired.
+    let poll = null;
+    const stopPoll = () => { clearInterval(poll); poll = null; };
+    async function startPairing() {
+      const r = await post('/api/mobile/pair');
+      const box = $('#moQr', el);
+      box.innerHTML = `<div class="mo-qr">${r.qr_svg}</div><p class="meta">סורקים עם אפליקציית WhatsApp Summary בטלפון · תקף ל-5 דקות</p><div id="moPend"></div>`;
+      stopPoll();
+      poll = setInterval(async () => {
+        if (!el.isConnected || Date.now() > r.expires_at) { stopPoll(); if (el.isConnected) box.innerHTML = '<p class="meta">הקוד פג. לוחצים שוב "חבר טלפון".</p>'; return; }
+        const st = await api('/api/mobile').catch(() => null);
+        if (st?.pending && !$('#moApprove', el)) {
+          $('#moPend', el).innerHTML = `<div class="st-sec st-rec"><h4>הטלפון "${esc(st.pending.name)}" מבקש להתחבר</h4>
+            <p class="meta">מאשרים רק אם זה הטלפון שסרק עכשיו את הקוד.</p>
+            <div class="st-row"><button class="btn btn-primary" type="button" id="moApprove">אשר</button><button class="btn btn-ghost" type="button" id="moReject">דחה</button></div></div>`;
+        }
+      }, 2000);
+    }
+
     el.onclick = async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       const m = $('#rmMsg', el);
       try {
+        const mm = $('#moMsg', el);
+        if (b.id === 'moPair') { b.disabled = true; try { await startPairing(); } finally { b.disabled = false; } return; }
+        if (b.id === 'moApprove') { stopPoll(); await post('/api/mobile/approve'); msg(mm, '✓ הטלפון חובר', 'ok'); return setTimeout(() => show('phone'), 800); }
+        if (b.id === 'moReject') { stopPoll(); await post('/api/mobile/reject'); return show('phone'); }
+        if (b.dataset.morevoke) { if (!confirm('לנתק את הטלפון? כדי לחבר אותו שוב צריך לסרוק קוד חדש.')) return; await post('/api/mobile/revoke', { id: b.dataset.morevoke }); return show('phone'); }
+        if (b.id === 'moRelaySave') { await post('/api/mobile/relay', { url: $('#moRelay', el).value.trim() }); return show('phone'); }
         if (b.id === 'rmRe') return show('phone');
         if (b.id === 'rmCopy') { await navigator.clipboard.writeText(s.url); return msg(m, '✓ הועתק', 'ok'); }
         if (b.id === 'rmTg') { await post('/api/remote/telegram'); return msg(m, '✓ נשלח לטלגרם', 'ok'); }
@@ -630,7 +673,7 @@
       const b = e.target.closest('[data-fix]'); if (!b) return;
       const f = b.dataset.fix;
       try {
-        if (f === 'models' || f === 'cloud' || f === 'telegram') return show(f);
+        if (f === 'models' || f === 'cloud' || f === 'telegram' || f === 'phone') return show(f);
         if (f === 'link') { dlg.close(); document.getElementById('linkOverlay')?.classList.remove('hidden'); return; }
         if (f === 'sync') { await post('/api/chats/sync'); msg($('#sysMsg', el), '✓ סונכרן', 'ok'); }
         if (f === 'backup') { b.disabled = true; await post('/api/system/backup'); return show('system'); }

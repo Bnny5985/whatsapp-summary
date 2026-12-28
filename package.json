@@ -13,11 +13,15 @@
   "dependencies": {
     "dotenv": "^18.0.4",
     "openai": "^7.23.0",
+    "qrcode": "^1.5.4",
     "sqlite": "^5.1.1",
     "sqlite3": "^6.0.1"
   },
   "allowScripts": {
     "sqlite3@6.0.1": true
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "ws": "^8.23.4"
+  }
 }

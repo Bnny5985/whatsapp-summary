@@ -12,6 +12,8 @@ const OUT = path.join(ROOT, 'build', 'engine');
 const ENGINE_FILES = [
   'index.js', 'web.js', 'db.js', 'paths.js', 'appsettings.js', 'blocks.js', 'budget.js', 'calendar.js', 'events.js',
   'care.js', 'feeding.js', 'links.js', 'localai.js', 'memory.js', 'providers.js', 'remote.js', 'router.js', 'telegram.js', 'ui.html',
+  // phone app link (end-to-end encrypted, through the relay); relay/room.js gives the room id helper
+  'mobile/noise.js', 'mobile/frames.js', 'mobile/devices.js', 'mobile/link.js', 'relay/room.js',
 ];
 const WA_FILES = ['archive.js', 'compat.js', 'index.js', 'ingest.js', 'normalize.js', 'readonly.js', 'source.js', 'package.json', 'package-lock.json'];
 const NOT_SHIPPED = []; // dev-only packages that must not go into the installer
@@ -20,16 +22,20 @@ const run = (cmd, cwd) => { console.log(`> ${cmd}   (${path.relative(ROOT, cwd) 
 
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'wa'), { recursive: true });
-for (const f of ENGINE_FILES) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+for (const f of ENGINE_FILES) {
+  fs.mkdirSync(path.dirname(path.join(OUT, f)), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
+}
 for (const f of WA_FILES) fs.copyFileSync(path.join(ROOT, 'wa', f), path.join(OUT, 'wa', f));
 fs.cpSync(path.join(ROOT, 'public'), path.join(OUT, 'public'), { recursive: true });
 
 // Every engine file must be in the list above: a forgotten one would only fail on the user's computer.
 for (const f of ENGINE_FILES.filter((x) => x.endsWith('.js'))) {
   const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
-  for (const m of src.matchAll(/require\('\.\/([\w./-]+)'\)/g)) {
-    const dep = m[1].endsWith('.js') ? m[1] : `${m[1]}.js`;
-    if (!fs.existsSync(path.join(OUT, dep))) throw new Error(`${f} needs ./${dep}, which is not packaged`);
+  for (const m of src.matchAll(/require\('(\.\.?\/[\w./-]+)'\)/g)) {
+    const rel = m[1].endsWith('.js') ? m[1] : `${m[1]}.js`;
+    const dep = path.join(path.dirname(path.join(OUT, f)), rel);
+    if (!fs.existsSync(dep)) throw new Error(`${f} needs ${rel}, which is not packaged`);
   }
 }
 

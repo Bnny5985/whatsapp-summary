@@ -25,7 +25,8 @@ function isAllowedHost(host) {
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const PROXY_HEADERS = ['tailscale-user-login', 'tailscale-user-name', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded'];
 const isProxied = (req, host) => host.endsWith('.ts.net') || PROXY_HEADERS.some((h) => req.headers[h] !== undefined);
-const isLocalRequest = (req, host) => !isProxied(req, host) && LOOPBACK.has(req.socket.remoteAddress) && ['localhost', '127.0.0.1'].includes(host);
+// A paired phone (requests replayed by mobile/link.js carry X-Mobile-Token) is never this computer.
+const isLocalRequest = (req, host) => req.headers['x-mobile-token'] === undefined && !isProxied(req, host) && LOOPBACK.has(req.socket.remoteAddress) && ['localhost', '127.0.0.1'].includes(host);
 
 function send(res, status, body, type = 'application/json; charset=utf-8', extraHeaders = {}) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extraHeaders });
@@ -51,13 +52,22 @@ const LISTEN_FLAGS = ['text', 'voice', 'images', 'links'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function startWebServer({ waLink = () => null, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models, llm, log, logError, careApi = null, partnerApi = null, localai = null, systemStatus = null, backupNow = null, notifyOwner = null }) {
+function startWebServer({ waLink = () => null, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models, llm, log, logError, careApi = null, partnerApi = null, localai = null, systemStatus = null, backupNow = null, notifyOwner = null, mobile = null }) {
   const remote = require('./remote').createRemote({ port: PORT, log });
   const server = http.createServer(async (req, res) => {
     try {
       // Block DNS-rebinding style access from other sites.
       const host = String(req.headers.host || '').split(':')[0];
       if (!isAllowedHost(host)) return send(res, 403, { error: 'forbidden host' });
+
+      // Paired-phone requests come only from mobile/link.js in this process: loopback, not relayed, and with
+      // this process's secret token. Anything else that carries the header is refused.
+      if (req.headers['x-mobile-token'] !== undefined) {
+        const given = Buffer.from(String(req.headers['x-mobile-token']));
+        const ok = mobile && !isProxied(req, host) && LOOPBACK.has(req.socket.remoteAddress)
+          && given.length === Buffer.byteLength(mobile.link.token) && require('crypto').timingSafeEqual(given, Buffer.from(mobile.link.token));
+        if (!ok) return send(res, 403, { error: 'forbidden' });
+      }
 
       // Relayed requests (phone access through `tailscale serve`) must carry the owner's Tailscale login.
       // With no owner set (phone access never turned on in the settings) every relayed request is refused.
@@ -223,6 +233,46 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         } catch (err) { return send(res, 400, { error: err.message }); }
       }
 
+      // ---- phone app link (mobile/): pairing and phones are managed only from this computer itself ----
+      if (url.pathname === '/api/mobile' || url.pathname.startsWith('/api/mobile/')) {
+        if (!mobile) return send(res, 404, { error: 'not available' });
+        const local = isLocalRequest(req, host);
+        if (req.method === 'GET' && url.pathname === '/api/mobile') {
+          const pend = mobile.devices.pending();
+          return send(res, 200, {
+            ...mobile.link.status(),
+            devices: mobile.devices.list().map(({ id, name, paired_at, last_seen }) => ({ id, name, paired_at, last_seen })),
+            pending: pend ? { name: pend.name, at: pend.at } : null,
+            local,
+          });
+        }
+        if (!local) return send(res, 403, { error: 'אפשר לשנות את זה רק במחשב עצמו' });
+        const b = req.method === 'POST' ? await readJson(req) : {};
+        if (req.method === 'POST' && url.pathname === '/api/mobile/pair') {
+          const relay = mobile.link.status().relay;
+          if (!relay) return send(res, 400, { error: 'קודם צריך להגדיר כתובת של שרת ממסר' });
+          const p = mobile.devices.startPairing({ relayUrl: relay });
+          const qrSvg = await require('qrcode').toString(p.qr, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+          return send(res, 200, { qr: p.qr, qr_svg: qrSvg, expires_at: p.expiresAt });
+        }
+        if (req.method === 'POST' && url.pathname === '/api/mobile/approve') {
+          try { const d = mobile.link.approve(); return send(res, 200, { ok: true, device: { id: d.id, name: d.name } }); } catch { return send(res, 400, { error: 'אין טלפון שמחכה לאישור' }); }
+        }
+        if (req.method === 'POST' && url.pathname === '/api/mobile/reject') { mobile.link.reject(); return send(res, 200, { ok: true }); }
+        if (req.method === 'POST' && url.pathname === '/api/mobile/revoke') {
+          return mobile.link.revoke(String(b.id || '')) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'הטלפון לא נמצא' });
+        }
+        if (req.method === 'POST' && url.pathname === '/api/mobile/relay') {
+          let relayUrl;
+          try { relayUrl = require('./mobile/link').checkRelayUrl(b.url); } catch { return send(res, 400, { error: 'הכתובת צריכה להתחיל ב-wss:// (חיבור מוצפן)' }); }
+          appSettings.updateEnv({ MOBILE_RELAY_URL: relayUrl });
+          process.env.MOBILE_RELAY_URL = relayUrl;
+          mobile.link.setRelay(relayUrl);
+          return send(res, 200, { ok: true });
+        }
+        return send(res, 404, { error: 'not found' });
+      }
+
       // ---- phone access (remote.js, Tailscale) - switched on and off only from this computer itself ----
       if (url.pathname.startsWith('/api/remote')) {
         const local = isLocalRequest(req, host);
@@ -253,7 +303,7 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
       if (url.pathname === '/api/system/restart' && req.method === 'POST') { send(res, 200, { ok: true, restarting: SUPERVISED }); return restartSoon(); }
       // Open the data folder in Explorer - only when the dashboard is opened on this computer itself.
       if (url.pathname === '/api/system/open-folder' && req.method === 'POST') {
-        if (!['localhost', '127.0.0.1'].includes(host) || process.platform !== 'win32') return send(res, 403, { error: 'זמין רק במחשב עצמו' });
+        if (!isLocalRequest(req, host) || process.platform !== 'win32') return send(res, 403, { error: 'זמין רק במחשב עצמו' });
         require('child_process').spawn('explorer.exe', [require('./paths').DATA_DIR], { detached: true, stdio: 'ignore' }).unref();
         return send(res, 200, { ok: true });
       }

@@ -46,3 +46,9 @@ build-log.txt
 
 # Rust build output (phone bridge)
 p2p-bridge/target/
+
+# Phone access keys and lists, written to the data folder (the project folder when run from source without BOT_DATA_DIR)
+/mobile.json
+/mobile.json.tmp
+/mobile-notices.json
+/p2p/

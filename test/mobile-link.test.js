@@ -245,3 +245,12 @@ test('a request node:http cannot send (bad path or header) gets 400 and the link
   }
   assert.deepStrictEqual(crashes, []);
 });
+
+test('a doubled slash does not get past the this-computer-only lock', async () => {
+  const { phone } = await pairPhone('Slashes');
+  for (const p of ['/api//ai/remove', '/api//mobile/pair', '//api/remote/disable', '/api/settings//ai', '/api/system//open-folder']) {
+    const r = await phone.request('POST', p, { headers: { 'content-type': 'application/json' }, body: Buffer.from('{}') });
+    assert.ok([400, 403].includes(r.status), `${p} -> ${r.status}`);
+  }
+  phone.close();
+});

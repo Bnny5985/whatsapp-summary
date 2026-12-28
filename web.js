@@ -39,7 +39,7 @@ const COMPUTER_ONLY = [
   /^\/api\/settings\/(ai|telegram|local|cloud|cloud\/test|agents|general)$/,
   /^\/api\/(remote|p2p|mobile)(\/|$)/,
   /^\/api\/wa\/pair$/,
-  /^\/api\/ai\//,
+  /^\/api\/ai(\/|$)/,
   /^\/api\/data\//,
   /^\/api\/system\/(restart|open-folder)$/,
 ];
@@ -110,6 +110,9 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
       }
 
       const url = new URL(req.url, `http://${req.headers.host}`);
+      // The router splits on '/' and drops empty parts, so '/api//ai/x' would reach the same handler as '/api/ai/x'
+      // while slipping past checks on the raw path (COMPUTER_ONLY). Paths with an empty part are refused outright.
+      if (url.pathname.includes('//')) return send(res, 400, { error: 'bad path' });
       const parts = url.pathname.split('/').filter(Boolean);
       if (isComputerOnly(req.method, url.pathname) && !isLocalRequest(req, host)) return send(res, 403, { error: 'אפשר לשנות את זה רק במחשב עצמו' });
 

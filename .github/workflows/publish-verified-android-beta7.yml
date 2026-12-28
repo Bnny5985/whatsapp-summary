@@ -1,0 +1,27 @@
+name: Publish verified Android beta 7
+on:
+  push:
+    branches: [build/android-beta7-20261228]
+    paths: ['.github/workflows/publish-verified-android-beta7.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Bnny5985/whatsapp-summary
+    steps:
+      - name: Download exact verified artifact
+        run: |
+          set -euo pipefail
+          gh run download 52350563450 --dir "${RUNNER_TEMP}/android-beta7"
+          apk=$(find "${RUNNER_TEMP}/android-beta7" -type f -name '*.apk')
+          test -f "$apk"
+          echo 'f6fd5c041ed55abec778fc9ed8f1f2d0e0196ec256651233d8a78f578cb8105e  '"$apk" | sha256sum -c -
+          cp "$apk" "${RUNNER_TEMP}/WhatsApp-Summary-0.3.1.apk"
+      - name: Create Android-only prerelease
+        run: |
+          set -euo pipefail
+          gh release create v0.3.1-android-beta.7 "${RUNNER_TEMP}/WhatsApp-Summary-0.3.1.apk" --target 417a6788a2ca920e4e2cc8e6b280ced6f63eca2a --prerelease --latest=false --title 'WhatsApp Summary Android 0.3.1 (Beta 7)' --notes 'Android companion beta only. Includes system bar inset and back-navigation fixes, WB icon and Rubik. The original beta 1 APK used a different signing certificate; migrating from it requires removing only the old WhatsApp Summary companion and pairing again. Do not uninstall official WhatsApp. Desktop build is unchanged. Device testing is still pending.'

@@ -1,31 +1,17 @@
-# Builds the Android phone app (mobile/, Tauri v2) as a signed APK and attaches it to the GitHub release.
-#   - a pushed v* tag: builds that tag and attaches the APK to its release (waits for the Windows job to create it)
-#   - manual run: builds main and, when a tag is given, attaches the APK to that existing release
-#   - pull request touching mobile/ or this file: build only (nothing is attached)
-# Signing: GitHub secrets ANDROID_KEYSTORE_B64 (base64 PKCS12, alias "wasummary") and ANDROID_KEYSTORE_PASSWORD.
-# Without them a one-off key is used: the APK installs, but the next version can't update it in place.
-name: android
+# Android beta7: build private-device-compatible APK artifact on the explicitly authorized public build branch. No release or deployment.
+name: android-beta7-artifact
 
 on:
   push:
-    tags: ['v*']
-  pull_request:
-    paths: ['mobile/**', '.github/workflows/android.yml']
+    branches: [build/android-beta7-20261228]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Existing release tag to attach the APK to (e.g. v0.3.0-beta.1). Empty = build only.'
-        required: false
-        default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
     runs-on: ubuntu-latest
-    env:
-      TAG: ${{ github.event_name == 'push' && github.ref_name || github.event_name == 'workflow_dispatch' && inputs.tag || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,7 +39,7 @@ jobs:
       - name: Android NDK + version
         run: |
           echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
-          echo "VERSION=$(node -p "require('./app/package.json').version")" >> "$GITHUB_ENV"
+          echo "VERSION=$(node -p "require('./mobile/src-tauri/tauri.conf.json').version")" >> "$GITHUB_ENV"
 
       - name: Generate the Android project
         working-directory: mobile/src-tauri
@@ -62,9 +48,19 @@ jobs:
           # Plain http only to the app's own local proxy (see mobile/README.md).
           mkdir -p gen/android/app/src/main/res/xml
           cp ../android/network_security_config.xml gen/android/app/src/main/res/xml/
+          # The generated project picks up every .pro file in app/. Without this one the QR scanner crashes the app.
+          cp ../android/proguard-mlkit.pro gen/android/app/
+          # Safe areas and the Back button (see the file). It must replace the generated activity, not stand next to it.
+          ACTIVITY=gen/android/app/src/main/java/io/github/bnny5985/wasummary/MainActivity.kt
+          test -f "$ACTIVITY" || { echo "::error::the generated MainActivity.kt is not where it was"; exit 1; }
+          cp ../android/MainActivity.kt "$ACTIVITY"
+          # The approved WB launcher icon. White was the background of the placeholder: then the icons were not generated yet.
+          if grep -qi '#FFFFFF' icons/android/values/ic_launcher_background.xml; then echo "::error::run: node scripts/build-android-icons.js"; exit 1; fi
+          cp -r icons/android/. gen/android/app/src/main/res/
           MANIFEST=gen/android/app/src/main/AndroidManifest.xml
-          sed -i '0,/<application/s//<application android:networkSecurityConfig="@xml\/network_security_config"/' "$MANIFEST"
-          grep -n "networkSecurityConfig" "$MANIFEST"
+          # No backups: the app's folder holds the phone's private key, which must not be copied to the cloud.
+          sed -i '0,/<application/s//<application android:allowBackup="false" android:networkSecurityConfig="@xml\/network_security_config"/' "$MANIFEST"
+          grep -n 'allowBackup="false" android:networkSecurityConfig' "$MANIFEST"
 
       - name: Build (arm64)
         working-directory: mobile/src-tauri
@@ -79,20 +75,32 @@ jobs:
           UNSIGNED=$(find mobile/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
           echo "unsigned: $UNSIGNED"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          # The scanner's registrar classes must keep their constructors (see mobile/android/proguard-mlkit.pro).
+          DEX=$(mktemp -d)
+          unzip -qo "$UNSIGNED" 'classes*.dex' -d "$DEX"
+          for d in "$DEX"/classes*.dex; do "$BT/dexdump" -l plain "$d"; done > "$DEX/dump.txt"
+          for c in common/internal/CommonComponentRegistrar vision/barcode/internal/BarcodeRegistrar vision/common/internal/VisionCommonRegistrar; do
+            awk -v c="Lcom/google/mlkit/$c;" '/^Class #/{p=0} /Class descriptor/ && index($0,c){p=1} p && /<init>/{f=1} END{exit !f}' "$DEX/dump.txt" \
+              || { echo "::error::$c lost its constructor: the QR scanner would crash"; exit 1; }
+          done
           if [ -n "${KS_B64:-}" ] && [ -n "${KS_PASSWORD:-}" ]; then
             echo "$KS_B64" | base64 -d > ks.p12
             echo "Signing with the project's release key."
           else
-            echo "::warning::ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD are not set: signing with a one-off key (later versions won't update this install in place)."
-            KS_PASSWORD=$(openssl rand -hex 16)
-            keytool -genkeypair -keystore ks.p12 -storetype PKCS12 -alias wasummary -keyalg RSA -keysize 4096 -validity 10000 \
-              -dname "CN=WhatsApp Summary (one-off)" -storepass "$KS_PASSWORD" -keypass "$KS_PASSWORD"
+            echo "::error::Original release signing secrets are required. Never generate a replacement key."
+            exit 1
           fi
           export KS_PASSWORD
           OUT="WhatsApp-Summary-${VERSION}.apk"
           "$BT/zipalign" -p -f 4 "$UNSIGNED" aligned.apk
           "$BT/apksigner" sign --ks ks.p12 --ks-type PKCS12 --ks-key-alias wasummary --ks-pass env:KS_PASSWORD --key-pass env:KS_PASSWORD --out "$OUT" aligned.apk
           "$BT/apksigner" verify --print-certs "$OUT" | head -3
+          # Same package, higher version code than the installed beta.1 (3000): an update in place.
+          "$BT/aapt2" dump badging "$OUT" > badging.txt
+          grep -m1 '^package:' badging.txt
+          grep -q "^package: name='io.github.bnny5985.wasummary'" badging.txt || { echo "::error::wrong package id"; exit 1; }
+          CODE=$(sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" badging.txt)
+          [ "$CODE" -gt 3000 ] || { echo "::error::version code $CODE is not higher than the installed app"; exit 1; }
           rm -f ks.p12 aligned.apk
           sha256sum "$OUT" > "$OUT.sha256"
           echo "APK=$OUT" >> "$GITHUB_ENV"
@@ -105,12 +113,3 @@ jobs:
             ${{ env.APK }}
             ${{ env.APK }}.sha256
           if-no-files-found: error
-
-      - name: Attach to the release
-        if: env.TAG != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # The Windows job creates the release; wait for it (up to 45 minutes).
-          for i in $(seq 1 90); do gh release view "$TAG" >/dev/null 2>&1 && break; sleep 30; done
-          gh release upload "$TAG" "$APK" "$APK.sha256" --clobber

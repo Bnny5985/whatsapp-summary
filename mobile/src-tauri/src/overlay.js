@@ -5,7 +5,7 @@
     body { padding-top: env(safe-area-inset-top); }
     #wa-net { position: fixed; inset-inline: 12px; top: calc(env(safe-area-inset-top) + 10px); z-index: 2147483647;
       display: none; direction: rtl; text-align: right; background: #23272f; color: #f1f3f5; border-radius: 16px;
-      padding: 14px 16px; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.4); }
+      padding: 14px 16px; font: 15px/1.5 Rubik, system-ui, -apple-system, "Segoe UI", sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.4); }
     #wa-net.show { display: block; }
     #wa-net b { display: block; font-size: 16px; margin-bottom: 2px; }
     #wa-net .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }

@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>סיכומי וואטסאפ</title>
 <style>
+  @font-face { font-family: Rubik; src: url('fonts/rubik-hebrew.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+  @font-face { font-family: Rubik; src: url('fonts/rubik-latin.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
   :root { --bg: #0f1115; --card: #181b21; --text: #e8eaed; --muted: #9aa3ad; --accent: #22c55e; --bad: #f87171; --line: #2a2f37; }
   @media (prefers-color-scheme: light) { :root { --bg: #f4f6f8; --card: #fff; --text: #14171a; --muted: #5f6b76; --line: #e3e7eb; } }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 16px/1.55 Rubik, system-ui, -apple-system, "Segoe UI", sans-serif;
     padding: calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 24px); }
   main { max-width: 440px; margin: 0 auto; }
-  .logo { font-size: 56px; text-align: center; margin-top: 4vh; }
+  .logo { text-align: center; margin-top: 4vh; }
+  .logo img { display: block; width: 96px; height: 96px; margin: 0 auto; }
   h1 { text-align: center; font-size: 24px; margin: 8px 0 4px; }
   .sub { text-align: center; color: var(--muted); margin: 0 0 28px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
@@ -34,7 +37,7 @@
 </head>
 <body>
 <main>
-  <div class="logo">💬</div>
+  <div class="logo"><img src="icon-192.png" alt=""></div>
   <h1>סיכומי וואטסאפ</h1>
   <p class="sub">התוכנה מהמחשב שלך, בטלפון</p>
   <div class="card" id="pairCard">

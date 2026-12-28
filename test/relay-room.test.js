@@ -1,7 +1,7 @@
 // One relay room: forwards opaque frames between a PC and up to 5 phones, reading only the envelope.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createRoom, MAX_FRAME, MAX_PHONES } = require('../relay/room');
+const { createRoom, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, checkPcSecret } = require('../relay/room');
 const { startDevRelay } = require('../relay/dev-server');
 const { envelope, openEnvelope } = require('../mobile/frames');
 
@@ -36,11 +36,70 @@ test('PC frame reaches only the addressed phone', () => {
   assert.strictEqual(b.got.filter((g) => g.kind === 'data').length, 0);
 });
 
-test('sixth phone is refused', () => {
+test('the PC confirms at most 5 phones; a sixth confirmation closes that phone', () => {
   const room = createRoom();
-  for (let i = 0; i < MAX_PHONES; i++) assert.ok(room.attachPhone(peer()));
+  const hp = room.attachPc(peer());
   assert.strictEqual(MAX_PHONES, 5);
-  assert.strictEqual(room.attachPhone(peer()), null);
+  const ok = [];
+  for (let i = 0; i < MAX_PHONES; i++) { const p = peer(); const h = room.attachPhone(p); hp.onFrame(envelope('hello', h.connId)); ok.push(p); }
+  const sixth = peer();
+  const h6 = room.attachPhone(sixth);
+  hp.onFrame(envelope('hello', h6.connId));
+  assert.ok(sixth.closed);
+  assert.ok(ok.every((p) => !p.closed));
+});
+
+test('unconfirmed phones never fill the room: the oldest waiting one is pushed out', () => {
+  const room = createRoom();
+  room.attachPc(peer());
+  const waiting = [];
+  for (let i = 0; i < MAX_PENDING; i++) { const p = peer(); room.attachPhone(p); waiting.push(p); }
+  const fresh = peer();
+  assert.ok(room.attachPhone(fresh));
+  assert.ok(waiting[0].closed);
+  assert.ok(!fresh.closed);
+});
+
+test('a phone the PC never confirms is closed after the waiting time', () => {
+  let t = 0;
+  const room = createRoom({ now: () => t });
+  room.attachPc(peer());
+  const p = peer();
+  room.attachPhone(p);
+  t += PENDING_MS + 1;
+  room.sweep();
+  assert.ok(p.closed);
+});
+
+test('PC secret: first connection registers it, a different one is refused', () => {
+  const A = 'a'.repeat(64); const B = 'b'.repeat(64);
+  const first = checkPcSecret(null, A);
+  assert.ok(first.ok && first.hash);
+  assert.ok(checkPcSecret(first.hash, A).ok);
+  assert.ok(!checkPcSecret(first.hash, B).ok);
+  assert.ok(!checkPcSecret(null, '').ok);
+  assert.ok(!checkPcSecret(null, 'short').ok);
+});
+
+test('dev relay: a PC with the wrong secret is refused and the real PC stays', async () => {
+  const relay = await startDevRelay({ port: 0 });
+  const room = 'cd'.repeat(16);
+  const open = (q) => new Promise((resolve) => {
+    const ws = new WebSocket(`${relay.url}/room/${room}?${q}`);
+    ws.onopen = () => resolve({ ws, open: true });
+    ws.onerror = () => resolve({ ws, open: false });
+  });
+  try {
+    const real = await open('role=pc&secret=' + 'a'.repeat(64));
+    assert.ok(real.open);
+    const fake = await open('role=pc&secret=' + 'b'.repeat(64));
+    assert.ok(!fake.open);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.strictEqual(real.ws.readyState, 1);
+    real.ws.close();
+  } finally {
+    await relay.close();
+  }
 });
 
 test('oversized frame is dropped and the sender closed', () => {
@@ -119,7 +178,7 @@ test('dev relay: two real WebSocket clients exchange a frame', async () => {
     ws.onerror = reject;
   });
   try {
-    const pc = await open('pc');
+    const pc = await open('pc&secret=' + 'a'.repeat(64));
     const ph = await open('phone');
     const wait = (fn) => new Promise((r) => { const t = setInterval(() => { if (fn()) { clearInterval(t); r(); } }, 10); });
     await wait(() => ph.got.length >= 1); // hello: the PC is online

@@ -2,10 +2,13 @@
 //   node relay/dev-server.js [port]
 const http = require('http');
 const { WebSocketServer } = require('ws');
-const { createRoom, ROOM_ID_RE, MAX_FRAME } = require('./room');
+const { createRoom, checkPcSecret, ROOM_ID_RE, MAX_FRAME, PENDING_MS } = require('./room');
 
 function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
   const rooms = new Map();
+  const pcHashes = new Map(); // room id -> registered PC secret hash (the Worker keeps it in storage)
+  const sweeper = setInterval(() => { for (const r of rooms.values()) r.sweep(); }, PENDING_MS / 2);
+  sweeper.unref();
   const server = http.createServer((req, res) => {
     res.writeHead(req.url === '/' ? 200 : 400, { 'Content-Type': 'text/plain' });
     res.end(req.url === '/' ? 'relay ok' : 'bad request');
@@ -21,13 +24,17 @@ function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
       socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
       return;
     }
+    const id = m[1];
+    if (role === 'pc') {
+      const auth = checkPcSecret(pcHashes.get(id) || null, url.searchParams.get('secret'));
+      if (!auth.ok) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+      if (auth.registered) pcHashes.set(id, auth.hash);
+    }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const id = m[1];
       if (!rooms.has(id)) rooms.set(id, createRoom());
       const room = rooms.get(id);
       const peer = { send: (buf) => { if (ws.readyState === 1) ws.send(buf); }, close: () => ws.close() };
       const h = role === 'pc' ? room.attachPc(peer) : room.attachPhone(peer);
-      if (!h) { ws.close(1013, 'room full'); return; }
       ws.on('message', (data, isBinary) => (isBinary ? h.onFrame(Buffer.from(data)) : ws.close(1003, 'binary only')));
       ws.on('close', () => { h.onClose(); if (room.empty) rooms.delete(id); });
       ws.on('error', () => ws.close());
@@ -40,6 +47,7 @@ function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
       resolve({
         url: `ws://${host}:${p}`,
         close: () => new Promise((r) => {
+          clearInterval(sweeper);
           for (const c of wss.clients) c.terminate();
           wss.close();
           server.close(() => r());

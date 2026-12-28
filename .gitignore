@@ -42,3 +42,4 @@ voice/
 .autostart-default
 graphify-out/
 build-log.txt
+.wrangler/

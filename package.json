@@ -19,5 +19,8 @@
   "allowScripts": {
     "sqlite3@6.0.1": true
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "ws": "^8.23.4"
+  }
 }

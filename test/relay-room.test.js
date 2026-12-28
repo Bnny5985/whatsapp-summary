@@ -1,0 +1,143 @@
+// One relay room: forwards opaque frames between a PC and up to 5 phones, reading only the envelope.
+const test = require('node:test');
+const assert = require('node:assert');
+const { createRoom, MAX_FRAME, MAX_PHONES } = require('../relay/room');
+const { startDevRelay } = require('../relay/dev-server');
+const { envelope, openEnvelope } = require('../mobile/frames');
+
+const ZERO = Buffer.alloc(16);
+function peer() {
+  const p = { got: [], closed: false };
+  p.send = (buf) => p.got.push(openEnvelope(buf));
+  p.close = () => { p.closed = true; };
+  return p;
+}
+
+test('phone frame reaches the PC with its connId', () => {
+  const room = createRoom();
+  const pc = peer(); const ph = peer();
+  room.attachPc(pc);
+  const h = room.attachPhone(ph);
+  h.onFrame(envelope('data', ZERO, Buffer.from('hi')));
+  const data = pc.got.filter((g) => g.kind === 'data');
+  assert.strictEqual(data.length, 1);
+  assert.ok(data[0].connId.equals(h.connId));
+  assert.strictEqual(data[0].payload.toString(), 'hi');
+});
+
+test('PC frame reaches only the addressed phone', () => {
+  const room = createRoom();
+  const pc = peer(); const a = peer(); const b = peer();
+  const hp = room.attachPc(pc);
+  const ha = room.attachPhone(a);
+  room.attachPhone(b);
+  hp.onFrame(envelope('data', ha.connId, Buffer.from('for a')));
+  assert.deepStrictEqual(a.got.filter((g) => g.kind === 'data').map((g) => g.payload.toString()), ['for a']);
+  assert.strictEqual(b.got.filter((g) => g.kind === 'data').length, 0);
+});
+
+test('sixth phone is refused', () => {
+  const room = createRoom();
+  for (let i = 0; i < MAX_PHONES; i++) assert.ok(room.attachPhone(peer()));
+  assert.strictEqual(MAX_PHONES, 5);
+  assert.strictEqual(room.attachPhone(peer()), null);
+});
+
+test('oversized frame is dropped and the sender closed', () => {
+  const room = createRoom();
+  const pc = peer(); const ph = peer();
+  room.attachPc(pc);
+  const h = room.attachPhone(ph);
+  assert.strictEqual(MAX_FRAME, 1048576);
+  h.onFrame(envelope('data', ZERO, Buffer.alloc(MAX_FRAME)));
+  assert.strictEqual(pc.got.filter((g) => g.kind === 'data').length, 0);
+  assert.ok(ph.closed);
+});
+
+test('PC sees hello and bye for phones, phones see hello and bye for the PC', () => {
+  const room = createRoom();
+  const pc = peer(); const ph = peer();
+  const hp = room.attachPc(pc);
+  const h = room.attachPhone(ph);
+  assert.deepStrictEqual(ph.got.map((g) => g.kind), ['hello']); // PC is online
+  h.onClose();
+  assert.deepStrictEqual(pc.got.map((g) => g.kind), ['hello', 'bye']);
+  const ph2 = peer();
+  room.attachPhone(ph2);
+  hp.onClose();
+  assert.deepStrictEqual(ph2.got.map((g) => g.kind), ['hello', 'bye']); // PC went away
+});
+
+test('a new PC connection replaces the old one and hears about connected phones', () => {
+  const room = createRoom();
+  const old = peer();
+  room.attachPc(old);
+  const ph = peer();
+  const h = room.attachPhone(ph);
+  const pc2 = peer();
+  room.attachPc(pc2);
+  assert.ok(old.closed);
+  assert.deepStrictEqual(pc2.got.map((g) => g.kind), ['hello']);
+  assert.ok(pc2.got[0].connId.equals(h.connId));
+});
+
+test('frame for unknown connId is dropped', () => {
+  const room = createRoom();
+  const pc = peer(); const ph = peer();
+  const hp = room.attachPc(pc);
+  room.attachPhone(ph);
+  hp.onFrame(envelope('data', Buffer.alloc(16, 1), Buffer.from('x')));
+  assert.strictEqual(ph.got.filter((g) => g.kind === 'data').length, 0);
+  assert.ok(!pc.closed);
+});
+
+test('garbage frame closes its sender', () => {
+  const room = createRoom();
+  const ph = peer();
+  room.attachPhone(ph).onFrame(Buffer.from([1, 2, 3]));
+  assert.ok(ph.closed);
+});
+
+test('PC bye for a phone disconnects that phone', () => {
+  const room = createRoom();
+  const pc = peer(); const ph = peer();
+  const hp = room.attachPc(pc);
+  const h = room.attachPhone(ph);
+  hp.onFrame(envelope('bye', h.connId));
+  assert.ok(ph.closed);
+});
+
+test('dev relay: two real WebSocket clients exchange a frame', async () => {
+  const relay = await startDevRelay({ port: 0 });
+  const room = 'ab'.repeat(16);
+  const open = (role) => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`${relay.url}/room/${room}?role=${role}`);
+    ws.binaryType = 'arraybuffer';
+    ws.got = [];
+    ws.onmessage = (e) => ws.got.push(openEnvelope(Buffer.from(e.data)));
+    ws.onopen = () => resolve(ws);
+    ws.onerror = reject;
+  });
+  try {
+    const pc = await open('pc');
+    const ph = await open('phone');
+    const wait = (fn) => new Promise((r) => { const t = setInterval(() => { if (fn()) { clearInterval(t); r(); } }, 10); });
+    await wait(() => ph.got.length >= 1); // hello: the PC is online
+    ph.send(envelope('data', ZERO, Buffer.from('ping')));
+    await wait(() => pc.got.some((g) => g.kind === 'data'));
+    assert.strictEqual(pc.got.find((g) => g.kind === 'data').payload.toString(), 'ping');
+    pc.close(); ph.close();
+  } finally {
+    await relay.close();
+  }
+});
+
+test('dev relay refuses a malformed room id', async () => {
+  const relay = await startDevRelay({ port: 0 });
+  try {
+    const res = await fetch(`${relay.url.replace('ws', 'http')}/room/nothex?role=pc`);
+    assert.strictEqual(res.status, 400);
+  } finally {
+    await relay.close();
+  }
+});

@@ -502,29 +502,12 @@
     $('#tgOff', el)?.addEventListener('click', async () => { if (!confirm('לנתק את בוט הטלגרם?')) return; restarting(await post('/api/settings/telegram', { token: '' }), $('#tgMsg', el)); });
   };
 
-  /* ---------- phone access: the phone app (end-to-end encrypted relay), Tailscale as the advanced way ---------- */
-  RENDER.phone = async (el) => {
-    const [mo, s] = await Promise.all([api('/api/mobile').catch(() => null), api('/api/remote')]);
+  /* ---------- phone access, other way: Tailscale ---------- */
+  const renderTailscale = async (el) => {
+    const s = await api('/api/remote');
     const step = (n, done, title, body) => `<div class="st-sec ${done ? '' : 'st-rec'}"><h4>${done ? '✅' : `${n}.`} ${title}</h4>${body}</div>`;
     const onPc = s.local;
-    const at = (ms) => when(Math.round((ms || 0) / 1000));
-    const relayField = (value) => `<div class="st-row"><input class="field" id="moRelay" dir="ltr" style="flex:1;min-width:220px" placeholder="wss://wasum-relay.example.workers.dev" value="${esc(value || '')}">
-      <button class="btn btn-sm ${value ? '' : 'btn-primary'}" type="button" id="moRelaySave">שמור</button></div>`;
-    const app = !mo ? '' : `<div class="st-sec"><h4>📱 אפליקציית הטלפון</h4>
-      <p class="meta">החיבור מוצפן מקצה לקצה: רק הטלפון שלך והמחשב יכולים לקרוא את המידע. השרת שבאמצע מעביר רק מידע מוצפן. האפליקציה לא תופסת את מקום ה-VPN ועובדת גם מחוץ לבית.</p>
-      ${mo.relay
-        ? `<p class="meta" style="margin:0 0 10px">${mo.state === 'online' ? '🟢 מחובר לשרת הממסר' : mo.state === 'connecting' ? '🟡 אין חיבור לשרת הממסר, מנסה שוב…' : '⚪ החיבור כבוי'}${mo.phones_online ? ` · ${mo.phones_online} מחוברים עכשיו` : ''}</p>
-           ${onPc ? '<div class="st-row"><button class="btn btn-primary" type="button" id="moPair">➕ חבר טלפון</button></div><div id="moQr"></div>' : ''}`
-        : (onPc ? `<p class="meta">קודם מגדירים את כתובת שרת הממסר (פעם אחת). ההסבר נמצא בתיקייה relay של התוכנה.</p><label class="meta" for="moRelay">כתובת שרת הממסר</label>${relayField('')}`
-          : '<p class="meta">שרת הממסר עוד לא הוגדר. מגדירים אותו מהמחשב.</p>')}
-      ${mo.devices.length ? `<h4 style="margin-top:14px">טלפונים מחוברים</h4>${mo.devices.map((d) => `<div class="st-row"><b>${esc(d.name)}</b>
-          <span class="meta">חובר ${at(d.paired_at)} · נראה לאחרונה ${at(d.last_seen)}</span>
-          ${onPc ? `<button class="btn btn-ghost btn-sm" type="button" data-morevoke="${esc(d.id)}">נתק</button>` : ''}</div>`).join('')}` : ''}
-      ${mo.relay && onPc ? `<details style="margin-top:12px"><summary class="meta">שינוי כתובת שרת הממסר</summary>${relayField(mo.relay)}</details>` : ''}
-      <div class="st-row"><span class="st-msg" id="moMsg"></span></div></div>`;
-    el.innerHTML = head('גישה מהטלפון', 'כך פותחים את התוכנה מהטלפון, גם מחוץ לבית.') + app + `
-      <details class="st-sec" ${s.url || !mo ? 'open' : ''}><summary><b>דרך מתקדמת: Tailscale</b></summary>
-      <p class="meta">Tailscale היא אפליקציה חינמית שמחברת בצורה פרטית ומוצפנת בין המחשב לטלפון. היא תופסת בטלפון את מקום ה-VPN. רק המכשירים שלך, עם החשבון שלך, יכולים להיכנס.</p>
+    el.innerHTML = '<p class="meta">Tailscale היא אפליקציה חינמית שמחברת בצורה פרטית ומוצפנת בין המחשב לטלפון, ופותחים את התוכנה בדפדפן של הטלפון. מתאים למי שכבר משתמש בה.</p>' + `
       ${step(1, s.installed, 'מתקינים את Tailscale במחשב', s.installed ? '<p class="meta" style="margin:0">מותקן.</p>'
         : `<p class="meta">לוחצים על הכפתור, מורידים את הגרסה ל-Windows ומתקינים כמו כל תוכנה. בסוף ההתקנה נפתח חלון התחברות: מתחברים עם חשבון Google (או Microsoft / Apple). זה בחינם.</p>
            <a class="btn btn-primary" href="${esc(s.download)}" target="_blank" rel="noopener">⬇ הורדת Tailscale</a>`)}
@@ -544,37 +527,11 @@
           <li>פותחים בדפדפן (Chrome או Safari) את הכתובת${s.url ? ` <b dir="ltr">${esc(s.url)}</b>` : ' שתופיע כאן אחרי ההפעלה'}.</li>
           <li>כדי שיהיה אייקון כמו אפליקציה: בתפריט הדפדפן בוחרים <b>הוספה למסך הבית</b>.</li>
         </ol><p class="meta" style="margin:8px 0 0">המחשב צריך להיות דלוק והתוכנה פועלת (היא עולה לבד עם Windows).</p>`)}
-      <div class="st-row"><button class="btn btn-ghost btn-sm" type="button" id="rmRe">בדוק שוב</button><span class="st-msg" id="rmMsg"></span></div></details>`;
-
-    // Pairing: show the QR, then poll every 2 s for a phone that asks to pair, until approved, rejected or expired.
-    let poll = null;
-    const stopPoll = () => { clearInterval(poll); poll = null; };
-    async function startPairing() {
-      const r = await post('/api/mobile/pair');
-      const box = $('#moQr', el);
-      box.innerHTML = `<div class="mo-qr">${r.qr_svg}</div><p class="meta">סורקים עם אפליקציית WhatsApp Summary בטלפון · תקף ל-5 דקות</p><div id="moPend"></div>`;
-      stopPoll();
-      poll = setInterval(async () => {
-        if (!el.isConnected || Date.now() > r.expires_at) { stopPoll(); if (el.isConnected) box.innerHTML = '<p class="meta">הקוד פג. לוחצים שוב "חבר טלפון".</p>'; return; }
-        const st = await api('/api/mobile').catch(() => null);
-        if (st?.pending && !$('#moApprove', el)) {
-          $('#moPend', el).innerHTML = `<div class="st-sec st-rec"><h4>הטלפון "${esc(st.pending.name)}" מבקש להתחבר</h4>
-            <p class="meta">מאשרים רק אם זה הטלפון שסרק עכשיו את הקוד.</p>
-            <div class="st-row"><button class="btn btn-primary" type="button" id="moApprove">אשר</button><button class="btn btn-ghost" type="button" id="moReject">דחה</button></div></div>`;
-        }
-      }, 2000);
-    }
-
+      <div class="st-row"><button class="btn btn-ghost btn-sm" type="button" id="rmRe">בדוק שוב</button><span class="st-msg" id="rmMsg"></span></div>`;
     el.onclick = async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       const m = $('#rmMsg', el);
       try {
-        const mm = $('#moMsg', el);
-        if (b.id === 'moPair') { b.disabled = true; try { await startPairing(); } finally { b.disabled = false; } return; }
-        if (b.id === 'moApprove') { stopPoll(); await post('/api/mobile/approve'); msg(mm, '✓ הטלפון חובר', 'ok'); return setTimeout(() => show('phone'), 800); }
-        if (b.id === 'moReject') { stopPoll(); await post('/api/mobile/reject'); return show('phone'); }
-        if (b.dataset.morevoke) { if (!confirm('לנתק את הטלפון? כדי לחבר אותו שוב צריך לסרוק קוד חדש.')) return; await post('/api/mobile/revoke', { id: b.dataset.morevoke }); return show('phone'); }
-        if (b.id === 'moRelaySave') { await post('/api/mobile/relay', { url: $('#moRelay', el).value.trim() }); return show('phone'); }
         if (b.id === 'rmRe') return show('phone');
         if (b.id === 'rmCopy') { await navigator.clipboard.writeText(s.url); return msg(m, '✓ הועתק', 'ok'); }
         if (b.id === 'rmTg') { await post('/api/remote/telegram'); return msg(m, '✓ נשלח לטלגרם', 'ok'); }
@@ -586,6 +543,142 @@
           $('#rmEnable', el).innerHTML = `<p class="meta" style="margin-top:10px">פעם ראשונה בלבד: Tailscale מבקש לאשר את האפשרות הזו. לוחצים על הכפתור, מאשרים בדף שנפתח (<b>Enable</b>), וחוזרים לכאן ללחוץ שוב "הפעל".</p>
             <a class="btn btn-sm" href="${esc(r.enable_url)}" target="_blank" rel="noopener">פתח את דף האישור</a>`;
           b.disabled = false; msg(m, '');
+        }
+      } catch (err) { b.disabled = false; msg(m, err.message, 'bad'); }
+    };
+  };
+
+  /* ---------- phone access, other way: the relay phone link (mobile/, end-to-end encrypted through a relay) ---------- */
+  // For networks where the direct connection can't get through. Re-renders only its own box, so the section stays open.
+  let relayPoll = null;
+  const renderRelay = async (el) => {
+    clearInterval(relayPoll); relayPoll = null;
+    const mo = await api('/api/mobile');
+    const onPc = mo.local;
+    const at = (ms) => when(Math.round((ms || 0) / 1000));
+    const relayField = (value) => `<div class="st-row"><input class="field" id="moRelay" dir="ltr" style="flex:1;min-width:220px" placeholder="wss://wasum-relay.example.workers.dev" value="${esc(value || '')}">
+      <button class="btn btn-sm ${value ? '' : 'btn-primary'}" type="button" id="moRelaySave">שמור</button></div>`;
+    el.innerHTML = `<p class="meta" style="margin-top:0">לרשתות שחוסמות חיבור ישיר (למשל חלק מרשתות הסלולר). החיבור מוצפן מקצה לקצה: שרת הממסר בחשבון Cloudflare שלך מעביר רק מידע מוצפן ולא יכול לקרוא אותו.
+        <b>האפליקציה שמתחברת בדרך הזו עוד בפיתוח.</b></p>
+      ${mo.relay
+        ? `<p class="meta" style="margin:0 0 10px">${mo.state === 'online' ? '🟢 מחובר לשרת הממסר' : mo.state === 'connecting' ? '🟡 אין חיבור לשרת הממסר, מנסה שוב…' : '⚪ החיבור כבוי'}${mo.phones_online ? ` · ${mo.phones_online} מחוברים עכשיו` : ''}</p>
+           ${onPc ? '<div class="st-row"><button class="btn btn-sm" type="button" id="moPair">➕ חבר טלפון דרך הממסר</button></div><div id="moQr"></div>' : ''}`
+        : (onPc ? `<p class="meta">קודם מגדירים את כתובת שרת הממסר (פעם אחת). ההסבר נמצא בתיקייה relay של התוכנה.</p><label class="meta" for="moRelay">כתובת שרת הממסר</label>${relayField('')}`
+          : '<p class="meta">שרת הממסר עוד לא הוגדר. מגדירים אותו מהמחשב.</p>')}
+      ${mo.devices.length ? `<h4 style="margin-top:14px">טלפונים מחוברים דרך הממסר</h4>${mo.devices.map((d) => `<div class="st-row"><b>${esc(d.name)}</b>
+          <span class="meta">חובר ${at(d.paired_at)} · נראה לאחרונה ${at(d.last_seen)}</span>
+          ${onPc ? `<button class="btn btn-ghost btn-sm" type="button" data-morevoke="${esc(d.id)}">נתק</button>` : ''}</div>`).join('')}` : ''}
+      ${mo.relay && onPc ? `<details style="margin-top:12px"><summary class="meta">שינוי כתובת שרת הממסר</summary>${relayField(mo.relay)}</details>` : ''}
+      <div class="st-row"><span class="st-msg" id="moMsg"></span></div>`;
+
+    // Pairing: show the QR, then poll every 2 s for a phone that asks to pair, until approved, rejected or expired.
+    async function startPairing() {
+      const r = await post('/api/mobile/pair');
+      const box = $('#moQr', el);
+      box.innerHTML = `<div class="mo-qr">${r.qr_svg}</div><p class="meta">סורקים עם האפליקציה בטלפון · תקף ל-5 דקות</p><div id="moPend"></div>`;
+      clearInterval(relayPoll);
+      relayPoll = setInterval(async () => {
+        if (!el.isConnected || Date.now() > r.expires_at) { clearInterval(relayPoll); relayPoll = null; if (el.isConnected) box.innerHTML = '<p class="meta">הקוד פג. לוחצים שוב "חבר טלפון דרך הממסר".</p>'; return; }
+        const st = await api('/api/mobile').catch(() => null);
+        if (st?.pending && !$('#moApprove', el)) {
+          $('#moPend', el).innerHTML = `<div class="st-sec st-rec"><h4>הטלפון "${esc(st.pending.name)}" מבקש להתחבר</h4>
+            <p class="meta">מאשרים רק אם זה הטלפון שסרק עכשיו את הקוד.</p>
+            <div class="st-row"><button class="btn btn-primary" type="button" id="moApprove">אשר</button><button class="btn btn-ghost" type="button" id="moReject">דחה</button></div></div>`;
+        }
+      }, 2000);
+    }
+
+    el.onclick = async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const m = $('#moMsg', el);
+      try {
+        if (b.id === 'moPair') { b.disabled = true; try { await startPairing(); } finally { b.disabled = false; } return; }
+        if (b.id === 'moApprove') { clearInterval(relayPoll); await post('/api/mobile/approve'); msg(m, '✓ הטלפון חובר', 'ok'); return setTimeout(() => renderRelay(el), 800); }
+        if (b.id === 'moReject') { clearInterval(relayPoll); await post('/api/mobile/reject'); return renderRelay(el); }
+        if (b.dataset.morevoke) { if (!confirm('לנתק את הטלפון? כדי לחבר אותו שוב צריך לסרוק קוד חדש.')) return; await post('/api/mobile/revoke', { id: b.dataset.morevoke }); return renderRelay(el); }
+        if (b.id === 'moRelaySave') { await post('/api/mobile/relay', { url: $('#moRelay', el).value.trim() }); return renderRelay(el); }
+      } catch (err) { b.disabled = false; msg(m, err.message, 'bad'); }
+    };
+  };
+
+  /* ---------- phone access: the phone app (built-in p2p bridge) ---------- */
+  let pairPoll = null;
+  let phoneFlash = ''; // shown once on the next render (show() replaces the whole tab)
+  RENDER.phone = async (el) => {
+    clearInterval(pairPoll); pairPoll = null;
+    const s = await api('/api/p2p');
+    const onPc = s.local;
+    const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() / 1000 - t) / 60); return m < 2 ? 'עכשיו' : m < 60 ? `לפני ${m} דקות` : m < 1440 ? `לפני ${Math.round(m / 60)} שעות` : `לפני ${Math.round(m / 1440)} ימים`; };
+    const devices = (s.devices || []).map((d) => `<div class="st-item"><span style="font-size:22px">📱</span>
+        <div class="grow"><div class="t">${esc(d.name || 'טלפון')}</div><div class="s"><span dir="ltr">${esc(d.nodeId.slice(0, 10))}…</span> · ${d.connected ? 'מחובר עכשיו' : `נראה ${esc(ago(d.lastSeen))}`}</div></div>
+        ${d.connected ? '<span class="st-badge ok">מחובר</span>' : ''}
+        ${onPc ? `<button class="btn btn-ghost btn-sm" type="button" data-revoke="${esc(d.nodeId)}" data-name="${esc(d.name || 'הטלפון')}">בטל</button>` : ''}</div>`).join('');
+    let app;
+    if (!s.available) app = '<p class="meta warn" style="margin:0">רכיב החיבור לטלפון חסר בהתקנה הזו. התקן מחדש את הגרסה האחרונה.</p>';
+    else if (!s.enabled) app = onPc ? '<p class="meta">מפעילים פעם אחת, ואז מצמדים את הטלפון בסריקת קוד.</p><button class="btn btn-primary" type="button" id="p2On">📱 הפעל גישה מהאפליקציה</button>' : '<p class="meta" style="margin:0">כבוי. את זה מפעילים מהמחשב עצמו.</p>';
+    else app = `
+        <p class="meta" style="margin-top:0">${s.running ? (s.online ? '🟢 פועל ומוכן לחיבור מכל מקום.' : '🟡 פועל, מחפש חיבור לאינטרנט…') : `🔴 לא פועל${s.error ? ` (${esc(s.error)})` : ''}.`}</p>
+        <h4 style="margin:14px 0 6px">טלפונים מחוברים</h4>
+        ${devices || '<p class="meta" style="margin:0">עוד אין. לוחצים "צמד טלפון חדש" וסורקים את הקוד באפליקציה.</p>'}
+        ${onPc ? `<div class="st-row" style="margin-top:12px"><button class="btn btn-primary" type="button" id="p2Pair">➕ צמד טלפון חדש</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="p2Off">כבה גישה מהאפליקציה</button></div>
+          <div id="p2Qr"></div>` : ''}`;
+    el.innerHTML = head('גישה מהטלפון', 'פותחים את התוכנה מהטלפון, גם מחוץ לבית. החיבור ישיר ומוצפן מקצה לקצה בין המחשב לטלפון שלך, בלי חשבון ובלי להתקין שום דבר במחשב. רק טלפון שצימדת בסריקת קוד יכול להיכנס.') + `
+      <div class="st-sec">
+        <h4>אפליקציית הטלפון (מומלץ)</h4>
+        ${app}
+        <ol class="meta" style="margin:12px 0 0;padding-inline-start:22px;line-height:2">
+          <li>מתקינים בטלפון את האפליקציה <b>סיכומי וואטסאפ</b>.</li>
+          <li>כאן במחשב לוחצים <b>צמד טלפון חדש</b>.</li>
+          <li>באפליקציה לוחצים <b>סרוק קוד QR מהמחשב</b> ומכוונים את המצלמה לקוד.</li>
+        </ol>
+        <p class="meta" style="margin:8px 0 0">המחשב צריך להיות דלוק והתוכנה פועלת (היא עולה לבד עם Windows).</p>
+      </div>
+      <details class="st-sec" id="relayBox"><summary style="cursor:pointer"><b>דרך נוספת: דרך שרת ממסר</b></summary><div id="relayInner" style="margin-top:10px"></div></details>
+      <details class="st-sec" id="tsBox"><summary style="cursor:pointer"><b>דרך נוספת: Tailscale</b></summary><div id="tsInner" style="margin-top:10px"></div></details>
+      <div class="st-row"><button class="btn btn-ghost btn-sm" type="button" id="p2Re">בדוק שוב</button><span class="st-msg" id="p2Msg"></span></div>`;
+    if (phoneFlash) { msg($('#p2Msg', el), phoneFlash, 'ok'); phoneFlash = ''; }
+    $('#relayBox', el).addEventListener('toggle', (e) => { if (e.target.open && !$('#relayInner', el).childElementCount) renderRelay($('#relayInner', el)).catch((err) => msg($('#p2Msg', el), err.message, 'bad')); });
+    $('#tsBox', el).addEventListener('toggle', (e) => { if (e.target.open && !$('#tsInner', el).childElementCount) renderTailscale($('#tsInner', el)).catch((err) => msg($('#p2Msg', el), err.message, 'bad')); }, { once: false });
+
+    const qrBox = $('#p2Qr', el);
+    const showQr = (r) => {
+      const known = new Set((s.devices || []).map((d) => d.nodeId));
+      let left = r.expiresIn;
+      qrBox.innerHTML = `<div class="st-sec" style="text-align:center;margin-top:12px">
+          <p class="meta" style="margin-top:0">באפליקציה בטלפון: <b>סרוק קוד QR מהמחשב</b></p>
+          <div style="width:240px;max-width:100%;margin:0 auto;background:#fff;padding:8px;border-radius:12px">${r.svg}</div>
+          <p class="meta" id="p2Left"></p>
+          <button class="btn btn-ghost btn-sm" type="button" id="p2Cancel">ביטול</button></div>`;
+      const tick = () => { const l = $('#p2Left', el); if (l) l.textContent = left > 0 ? `הקוד בתוקף עוד ${left} שניות, ולשימוש אחד בלבד.` : 'הקוד פג. לוחצים שוב "צמד טלפון חדש".'; };
+      tick();
+      let n = 0;
+      pairPoll = setInterval(async () => {
+        if (!el.isConnected) { clearInterval(pairPoll); pairPoll = null; return; }
+        left -= 1; tick();
+        if (left <= 0) { clearInterval(pairPoll); pairPoll = null; $('#p2Qr svg', el)?.setAttribute('opacity', '0.15'); return; }
+        if (++n % 2) return; // check every 2 seconds
+        try {
+          const now = await api('/api/p2p');
+          const added = (now.devices || []).find((d) => !known.has(d.nodeId));
+          if (added) { clearInterval(pairPoll); pairPoll = null; phoneFlash = `✓ ${added.name || 'הטלפון'} צומד בהצלחה`; show('phone'); }
+        } catch { /* keep waiting */ }
+      }, 1000);
+    };
+
+    el.onclick = async (e) => {
+      const b = e.target.closest('button'); if (!b || b.closest('#tsInner') || b.closest('#relayInner')) return;
+      const m = $('#p2Msg', el);
+      try {
+        if (b.id === 'p2Re') return show('phone');
+        if (b.id === 'p2On') { b.disabled = true; await post('/api/p2p/enable'); return show('phone'); }
+        if (b.id === 'p2Off') { if (!confirm('לכבות את הגישה מהאפליקציה? הטלפונים יישארו מצומדים ויתחברו שוב כשתפעיל.')) return; await post('/api/p2p/disable'); return show('phone'); }
+        if (b.id === 'p2Pair') { b.disabled = true; msg(m, 'מכין קוד…'); clearInterval(pairPoll); showQr(await post('/api/p2p/pair')); msg(m, ''); b.disabled = false; return; }
+        if (b.id === 'p2Cancel') { clearInterval(pairPoll); pairPoll = null; qrBox.innerHTML = ''; await post('/api/p2p/pair/stop'); return; }
+        if (b.dataset.revoke) {
+          if (!confirm(`לבטל את הגישה של "${b.dataset.name}"? כדי לחבר אותו שוב צריך לסרוק קוד חדש.`)) return;
+          await post('/api/p2p/revoke', { nodeId: b.dataset.revoke });
+          return show('phone');
         }
       } catch (err) { b.disabled = false; msg(m, err.message, 'bad'); }
     };

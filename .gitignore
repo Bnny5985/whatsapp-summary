@@ -43,3 +43,6 @@ voice/
 graphify-out/
 build-log.txt
 .wrangler/
+
+# Rust build output (phone bridge)
+p2p-bridge/target/

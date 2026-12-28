@@ -117,7 +117,7 @@ test('a pending phone cannot use the dashboard before approval', async () => {
 
 test('paired phone cannot use a this-computer-only endpoint: POST /api/mobile/pair -> 403', async () => {
   const { phone } = await pairPhone('limited');
-  for (const p of ['/api/mobile/pair', '/api/mobile/approve', '/api/mobile/revoke', '/api/mobile/relay', '/api/remote/disable', '/api/system/open-folder']) {
+  for (const p of ['/api/mobile/pair', '/api/mobile/approve', '/api/mobile/revoke', '/api/mobile/relay', '/api/remote/disable', '/api/system/open-folder', '/api/p2p/enable', '/api/settings/ai']) {
     const r = await phone.request('POST', p, { headers: { 'Content-Type': 'application/json' }, body: Buffer.from('{}') });
     assert.strictEqual(r.status, 403, p);
   }

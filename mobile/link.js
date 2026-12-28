@@ -17,6 +17,19 @@ const MAX_NOTICES = 100;
 const NOTICE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STABLE_MS = 60 * 1000; // online this long -> back-off starts from the beginning again
 
+// The PC secret goes to the relay in the connection address, so the address must be encrypted (wss://).
+// ws:// is allowed only to this computer (local tests). Returns the cleaned address, '' for none, or throws.
+function checkRelayUrl(value) {
+  const v = String(value || '').trim().replace(/\/+$/, '');
+  if (!v) return '';
+  let u;
+  try { u = new URL(v); } catch { throw new Error('relay: not an address'); }
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+  if (!(u.protocol === 'wss:' || (u.protocol === 'ws:' && loopback))) throw new Error('relay: the address must start with wss://');
+  if (u.search || u.hash || u.username || u.password || /\s/.test(v)) throw new Error('relay: the address may not carry extra parts');
+  return v;
+}
+
 // Telegram texts are HTML; phones get plain text.
 function stripHtml(s) {
   return String(s ?? '')
@@ -32,7 +45,8 @@ function createLink({
   noticesFile = null, now = Date.now,
 }) {
   const token = crypto.randomBytes(32).toString('hex');
-  let url = String(relayUrl || '').replace(/\/+$/, '');
+  let url = '';
+  try { url = checkRelayUrl(relayUrl); } catch (e) { logError(`phone link: ${e.message} - the phone link stays off`); }
   let ws = null;
   let state = 'off';
   let wanted = false;
@@ -253,7 +267,7 @@ function createLink({
   }
 
   function setRelay(newUrl) {
-    url = String(newUrl || '').replace(/\/+$/, '');
+    url = checkRelayUrl(newUrl);
     const was = wanted;
     stop();
     if (was) start();
@@ -264,4 +278,4 @@ function createLink({
   return { start, stop, status, notify, approve, reject, revoke, setRelay, token };
 }
 
-module.exports = { createLink, stripHtml, PROLOGUE };
+module.exports = { createLink, stripHtml, checkRelayUrl, PROLOGUE };

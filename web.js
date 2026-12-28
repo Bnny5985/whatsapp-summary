@@ -263,8 +263,8 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
           return mobile.link.revoke(String(b.id || '')) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'הטלפון לא נמצא' });
         }
         if (req.method === 'POST' && url.pathname === '/api/mobile/relay') {
-          const relayUrl = String(b.url || '').trim().replace(/\/+$/, '');
-          if (relayUrl && !/^wss?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(relayUrl)) return send(res, 400, { error: 'הכתובת צריכה להתחיל ב-wss://' });
+          let relayUrl;
+          try { relayUrl = require('./mobile/link').checkRelayUrl(b.url); } catch { return send(res, 400, { error: 'הכתובת צריכה להתחיל ב-wss:// (חיבור מוצפן)' }); }
           appSettings.updateEnv({ MOBILE_RELAY_URL: relayUrl });
           process.env.MOBILE_RELAY_URL = relayUrl;
           mobile.link.setRelay(relayUrl);
@@ -303,7 +303,7 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
       if (url.pathname === '/api/system/restart' && req.method === 'POST') { send(res, 200, { ok: true, restarting: SUPERVISED }); return restartSoon(); }
       // Open the data folder in Explorer - only when the dashboard is opened on this computer itself.
       if (url.pathname === '/api/system/open-folder' && req.method === 'POST') {
-        if (!['localhost', '127.0.0.1'].includes(host) || process.platform !== 'win32') return send(res, 403, { error: 'זמין רק במחשב עצמו' });
+        if (!isLocalRequest(req, host) || process.platform !== 'win32') return send(res, 403, { error: 'זמין רק במחשב עצמו' });
         require('child_process').spawn('explorer.exe', [require('./paths').DATA_DIR], { detached: true, stdio: 'ignore' }).unref();
         return send(res, 200, { ok: true });
       }

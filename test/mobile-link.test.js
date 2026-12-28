@@ -16,7 +16,7 @@ delete process.env.WEB_ALLOWED_TS_USER;
 const { startWebServer } = require('../web');
 const { startDevRelay } = require('../relay/dev-server');
 const { createDevices } = require('../mobile/devices');
-const { createLink } = require('../mobile/link');
+const { createLink, checkRelayUrl } = require('../mobile/link');
 const { createPhoneClient, parseQr } = require('../mobile/phone-client');
 const { generateKeyPair } = require('../mobile/noise');
 
@@ -117,7 +117,7 @@ test('a pending phone cannot use the dashboard before approval', async () => {
 
 test('paired phone cannot use a this-computer-only endpoint: POST /api/mobile/pair -> 403', async () => {
   const { phone } = await pairPhone('limited');
-  for (const p of ['/api/mobile/pair', '/api/mobile/approve', '/api/mobile/revoke', '/api/remote/disable']) {
+  for (const p of ['/api/mobile/pair', '/api/mobile/approve', '/api/mobile/revoke', '/api/mobile/relay', '/api/remote/disable', '/api/system/open-folder']) {
     const r = await phone.request('POST', p, { headers: { 'Content-Type': 'application/json' }, body: Buffer.from('{}') });
     assert.strictEqual(r.status, 403, p);
   }
@@ -208,4 +208,24 @@ test('relay restart: link goes connecting -> online again', async () => {
   await until(() => link.status().state !== 'online');
   relay = await startDevRelay({ port: relayPort });
   await until(() => link.status().state === 'online', 5000);
+});
+
+test('relay address: wss:// anywhere, ws:// only on this computer', async () => {
+  assert.strictEqual(checkRelayUrl('wss://wasum-relay.example.workers.dev'), 'wss://wasum-relay.example.workers.dev');
+  assert.strictEqual(checkRelayUrl('wss://relay.example.com/'), 'wss://relay.example.com');
+  assert.strictEqual(checkRelayUrl('ws://127.0.0.1:8787'), 'ws://127.0.0.1:8787');
+  assert.strictEqual(checkRelayUrl('ws://localhost:8787'), 'ws://localhost:8787');
+  assert.strictEqual(checkRelayUrl(''), '');
+  for (const bad of ['ws://relay.example.com', 'https://relay.example.com', 'wss://a b', 'wss://x.com?secret=1', 'javascript:alert(1)']) assert.throws(() => checkRelayUrl(bad), /relay/, bad);
+  const r = await local('POST', '/api/mobile/relay', { url: 'ws://relay.example.com' });
+  assert.strictEqual(r.status, 400);
+  assert.strictEqual(link.status().relay, relay.url);
+});
+
+test('a link created with an unencrypted remote relay address stays off', () => {
+  const l = createLink({ devices, relayUrl: 'ws://relay.example.com', port: PORT, log: quiet, logError: quiet });
+  l.start();
+  assert.strictEqual(l.status().state, 'off');
+  assert.strictEqual(l.status().relay, '');
+  l.stop();
 });

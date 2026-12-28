@@ -254,3 +254,32 @@ async fn websocket_and_rebinding() {
     assert!(resp.starts_with("HTTP/1.1 400"), "{resp}");
     b.stop();
 }
+
+/// Revoking must cut the phone off at once, even when the disk refuses the change (and the computer must hear about it).
+#[tokio::test(flavor = "multi_thread")]
+async fn revoke_cuts_the_connection_even_when_saving_fails() {
+    let dir = tempfile::tempdir().unwrap();
+    let port = fake_dashboard().await;
+    let mut b = Bridge::start(dir.path(), port);
+    assert_eq!(b.cmd("status", json!({}))["online"], false); // no relay in this test
+    let key = SecretKey::generate();
+    let me = key.public().to_string();
+    let ph = phone(key).await;
+    let token = b.cmd("pair_start", json!({}))["qr"]["token"].as_str().unwrap().to_string();
+    assert_eq!(pair(&ph, &b.addr, &token).await["ok"], true);
+    let conn = ph.connect(b.addr.clone(), b"wa-summary/http/1").await.unwrap();
+    assert!(get(&conn, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n").await.is_ok());
+
+    // A folder in the place of the temp file makes the save fail.
+    let block = dir.path().join("paired_devices.tmp");
+    std::fs::create_dir(&block).unwrap();
+    assert_eq!(b.cmd("revoke", json!({ "nodeId": me }))["ok"], false);
+    tokio::time::timeout(Duration::from_secs(5), conn.closed()).await.expect("the open connection must be closed");
+    assert!(http(&ph, &b.addr).await.is_err());
+
+    // Trying again once the disk works really forgets the phone.
+    std::fs::remove_dir(&block).unwrap();
+    assert_eq!(b.cmd("revoke", json!({ "nodeId": me }))["ok"], true);
+    assert!(!std::fs::read_to_string(dir.path().join("paired_devices.json")).unwrap().contains(&me));
+    b.stop();
+}

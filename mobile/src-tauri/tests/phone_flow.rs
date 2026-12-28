@@ -196,6 +196,11 @@ async fn phone_app_network_layer() {
     // Revoked on the computer: the app says so.
     b.cmd("revoke", json!({ "nodeId": my_id }));
     wait_state(port, &cookie, "revoked").await;
+    // It keeps saying so while the page goes on asking for things.
+    assert!(http(port, req("GET", "/", port, Some(&cookie), "")).await.starts_with("HTTP/1.1 503"));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let s = http(port, req("GET", "/__wa/status", port, Some(&cookie), "")).await;
+    assert!(s.contains("\"state\":\"revoked\""), "{s}");
 
     // Unpair: only from our own page.
     let foreign = http(port, req("POST", "/__wa/unpair", port, Some(&cookie), "Origin: https://evil.example\r\n")).await;
@@ -205,4 +210,24 @@ async fn phone_app_network_layer() {
     assert!(ok.starts_with("HTTP/1.1 200"));
     assert!(unpaired.load(Ordering::SeqCst));
     b.stop();
+}
+
+/// "החלף מחשב" while the computer can't be reached: must not wait for the connection attempt to time out (12s).
+#[tokio::test(flavor = "multi_thread")]
+async fn unpairing_does_not_wait_for_a_stuck_connect() {
+    let ep = Endpoint::builder(presets::Minimal).relay_mode(RelayMode::Disabled).bind().await.unwrap();
+    // A UDP socket that never answers stands in for a computer that is off.
+    let silent = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    let desktop = wa_summary_mobile_lib::store::Desktop {
+        node_id: SecretKey::generate().public().to_string(),
+        relay_url: None,
+        paired_at: 0,
+        addrs: vec![silent.local_addr().unwrap()],
+    };
+    let l = link::Link::start(ep, &desktop).unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(l.state(), link::State::Connecting);
+    tokio::time::timeout(Duration::from_secs(2), l.shutdown()).await.expect("shutdown waited for the connect");
+    // A request that still holds the old link can't bring the connection back.
+    assert!(tokio::time::timeout(Duration::from_secs(2), l.connection()).await.expect("must fail at once").is_err());
 }

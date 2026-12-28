@@ -68,6 +68,8 @@ struct DevicesFile {
 pub struct Devices {
     path: PathBuf,
     list: Vec<Device>,
+    /// Revoked, but the file could not be updated yet: kept out, and still listed so revoking can be tried again.
+    revoked: Vec<String>,
 }
 
 impl Devices {
@@ -80,12 +82,15 @@ impl Devices {
         } else {
             Vec::new()
         };
-        Ok(Self { path, list })
+        Ok(Self { path, list, revoked: Vec::new() })
     }
 
-    fn save(&self) -> Result<()> {
-        let f = DevicesFile { devices: self.list.clone() };
-        write_atomic(&self.path, &serde_json::to_vec_pretty(&f)?)
+    /// Write `list` to disk; memory changes only when that worked, so the two never disagree.
+    fn replace(&mut self, list: Vec<Device>) -> Result<()> {
+        let f = DevicesFile { devices: list };
+        write_atomic(&self.path, &serde_json::to_vec_pretty(&f)?)?;
+        self.list = f.devices;
+        Ok(())
     }
 
     pub fn list(&self) -> &[Device] {
@@ -94,29 +99,34 @@ impl Devices {
 
     pub fn contains(&self, id: &PublicKey) -> bool {
         let id = id.to_string();
-        self.list.iter().any(|d| d.node_id == id)
+        self.list.iter().any(|d| d.node_id == id) && !self.revoked.contains(&id)
     }
 
     /// Add (or rename) a device.
     pub fn add(&mut self, id: &PublicKey, name: &str) -> Result<()> {
         let id = id.to_string();
         let name: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
-        match self.list.iter_mut().find(|d| d.node_id == id) {
+        let mut list = self.list.clone();
+        match list.iter_mut().find(|d| d.node_id == id) {
             Some(d) => d.name = name,
-            None => self.list.push(Device { node_id: id, name, paired_at: now(), last_seen: now() }),
+            None => list.push(Device { node_id: id.clone(), name, paired_at: now(), last_seen: now() }),
         }
-        self.save()
+        self.replace(list)?;
+        self.revoked.retain(|r| *r != id);
+        Ok(())
     }
 
-    /// Returns true when the device was in the list.
+    /// Returns true when the device was in the list. It is kept out from now on even when saving fails.
     pub fn remove(&mut self, id: &str) -> Result<bool> {
-        let before = self.list.len();
-        self.list.retain(|d| d.node_id != id);
-        let removed = self.list.len() != before;
-        if removed {
-            self.save()?;
+        if !self.list.iter().any(|d| d.node_id == id) {
+            return Ok(false);
         }
-        Ok(removed)
+        if !self.revoked.iter().any(|r| r == id) {
+            self.revoked.push(id.to_string());
+        }
+        self.replace(self.list.iter().filter(|d| d.node_id != id).cloned().collect())?;
+        self.revoked.retain(|r| r != id);
+        Ok(true)
     }
 
     /// Remember when a device last connected (saved at most once a minute per device).
@@ -126,7 +136,7 @@ impl Devices {
             let t = now();
             if t.saturating_sub(d.last_seen) >= 60 {
                 d.last_seen = t;
-                let _ = self.save();
+                let _ = self.replace(self.list.clone());
             }
         }
     }
@@ -164,5 +174,37 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(DEVICES_FILE), r#"{"devices":[{"nodeId":"not-a-key"}]}"#).unwrap();
         assert!(Devices::load(dir.path()).unwrap().list().is_empty());
+    }
+
+    /// A folder in the place of the temp file makes every save fail, on every OS.
+    fn block_saves(dir: &Path) -> PathBuf {
+        let p = dir.join(DEVICES_FILE).with_extension("tmp");
+        fs::create_dir(&p).unwrap();
+        p
+    }
+
+    #[test]
+    fn a_device_that_could_not_be_saved_is_not_let_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = SecretKey::generate().public();
+        let mut d = Devices::load(dir.path()).unwrap();
+        block_saves(dir.path());
+        assert!(d.add(&id, "x").is_err());
+        assert!(!d.contains(&id));
+    }
+
+    #[test]
+    fn a_failed_revoke_stays_revoked_and_is_saved_on_the_next_try() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = SecretKey::generate().public();
+        let mut d = Devices::load(dir.path()).unwrap();
+        d.add(&id, "x").unwrap();
+        let block = block_saves(dir.path());
+        assert!(d.remove(&id.to_string()).is_err());
+        assert!(!d.contains(&id));
+        assert_eq!(d.list().len(), 1); // still shown, so it can be revoked again
+        fs::remove_dir(block).unwrap();
+        d.remove(&id.to_string()).unwrap();
+        assert!(!Devices::load(dir.path()).unwrap().contains(&id));
     }
 }

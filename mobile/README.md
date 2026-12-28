@@ -66,12 +66,14 @@ cargo tauri ios dev
 cargo tauri ios build
 ```
 
-After `android init`, one manual step: let the WebView load the dashboard from the app's own `http://127.0.0.1`.
+After `android init`, copy `android/proguard-mlkit.pro` (next to this README) to `gen/android/app/`. Without it, opening
+the QR scanner crashes a release build. Then one more manual step: let the WebView load the dashboard from the app's own `http://127.0.0.1`.
 Traffic to the computer is still end-to-end encrypted by Iroh. Copy the file
 `android/network_security_config.xml` (next to this README) to `gen/android/app/src/main/res/xml/`, and in
-`gen/android/app/src/main/AndroidManifest.xml` add this to `<application>`:
+`gen/android/app/src/main/AndroidManifest.xml` add this to `<application>` (no backups, because the app's folder holds
+the phone's private key):
 ```xml
-android:networkSecurityConfig="@xml/network_security_config"
+android:allowBackup="false" android:networkSecurityConfig="@xml/network_security_config"
 ```
 
 On iOS, `src-tauri/Info.ios.plist` is merged automatically. It adds the camera message and `NSAllowsLocalNetworking`

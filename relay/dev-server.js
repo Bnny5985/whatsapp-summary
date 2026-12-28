@@ -2,7 +2,7 @@
 //   node relay/dev-server.js [port]
 const http = require('http');
 const { WebSocketServer } = require('ws');
-const { createRoom, checkPcSecret, ROOM_ID_RE, MAX_FRAME, PENDING_MS } = require('./room');
+const { createRoom, checkPcSecret, pcSecretFromProtocols, PC_PROTOCOL, ROOM_ID_RE, MAX_FRAME, PENDING_MS } = require('./room');
 
 function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
   const rooms = new Map();
@@ -13,7 +13,11 @@ function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
     res.end(req.url === '/' ? 'relay ok' : 'bad request');
   });
   // ws enforces a hard cap above the room's own limit, so the room decides what is too big.
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME * 2 });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_FRAME * 2,
+    handleProtocols: (protocols) => (protocols.has(PC_PROTOCOL) ? PC_PROTOCOL : false), // never echo the secret
+  });
 
   server.on('upgrade', (req, socket, head) => {
     const url = new URL(req.url, 'http://x');
@@ -25,7 +29,7 @@ function startDevRelay({ port = 0, host = '127.0.0.1' } = {}) {
     }
     const id = m[1];
     if (role === 'pc') {
-      if (!checkPcSecret(id, url.searchParams.get('secret'))) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
+      if (!checkPcSecret(id, pcSecretFromProtocols(req.headers['sec-websocket-protocol']))) { socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); return; }
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
       if (!rooms.has(id)) rooms.set(id, createRoom());

@@ -2,7 +2,7 @@
 // the same room logic as the Node test relay (room.js). The relay never sees keys or plaintext.
 import roomLib from './room.js';
 
-const { createRoom, checkPcSecret, ROOM_ID_RE } = roomLib;
+const { createRoom, checkPcSecret, pcSecretFromProtocols, PC_PROTOCOL, ROOM_ID_RE } = roomLib;
 const OPEN = 1;
 
 export default {
@@ -56,7 +56,8 @@ export class Room {
     const role = url.searchParams.get('role');
     const roomId = url.pathname.split('/')[2];
     // The room id is derived from the PC secret: only the real PC can take the PC slot. Nothing is stored.
-    if (role === 'pc' && !checkPcSecret(roomId, url.searchParams.get('secret'))) return new Response('forbidden', { status: 403 });
+    // The secret comes in the Sec-WebSocket-Protocol header (not the address, so it stays out of URL logs).
+    if (role === 'pc' && !checkPcSecret(roomId, pcSecretFromProtocols(request.headers.get('Sec-WebSocket-Protocol')))) return new Response('forbidden', { status: 403 });
     const [client, server] = Object.values(new WebSocketPair());
     // A phone's connId must survive hibernation, so it is made here and kept in the socket's attachment.
     const connId = role === 'phone' ? [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('') : '';
@@ -64,7 +65,8 @@ export class Room {
     server.serializeAttachment({ role, connId, seq: Date.now(), state: 'waiting' });
     this.room.sweep();
     this.attach(server, false);
-    return new Response(null, { status: 101, webSocket: client });
+    // Answer only the protocol name, never the secret.
+    return new Response(null, { status: 101, webSocket: client, headers: role === 'pc' ? { 'Sec-WebSocket-Protocol': PC_PROTOCOL } : {} });
   }
 
   webSocketMessage(ws, message) {

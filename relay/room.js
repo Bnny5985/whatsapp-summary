@@ -28,6 +28,15 @@ function randomConnId() {
 // Room id = first 128 bits of SHA-256("wasum-room:" + PC secret). Only the PC knows the secret.
 const roomIdFor = (secret) => crypto.createHash('sha256').update(`wasum-room:${secret}`).digest('hex').slice(0, 32);
 
+// The PC sends its secret as a second WebSocket subprotocol ("wasum-pc, <secret>"), not in the address, so it
+// never shows up in URL logs. The relay answers with just "wasum-pc".
+const PC_PROTOCOL = 'wasum-pc';
+function pcSecretFromProtocols(header) {
+  const list = String(header || '').split(',').map((s) => s.trim());
+  if (!list.includes(PC_PROTOCOL)) return '';
+  return list.find((s) => PC_SECRET_RE.test(s)) || '';
+}
+
 function checkPcSecret(roomId, secret) {
   if (!PC_SECRET_RE.test(String(secret || '')) || !ROOM_ID_RE.test(String(roomId || ''))) return false;
   return crypto.timingSafeEqual(Buffer.from(roomIdFor(secret), 'hex'), Buffer.from(roomId, 'hex'));
@@ -137,4 +146,4 @@ function createRoom({ now = Date.now } = {}) {
   };
 }
 
-module.exports = { createRoom, checkPcSecret, roomIdFor, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, ROOM_ID_RE };
+module.exports = { createRoom, checkPcSecret, roomIdFor, PC_PROTOCOL, pcSecretFromProtocols, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, ROOM_ID_RE };

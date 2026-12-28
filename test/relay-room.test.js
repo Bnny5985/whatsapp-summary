@@ -1,7 +1,7 @@
 // One relay room: forwards opaque frames between a PC and up to 5 phones, reading only the envelope.
 const test = require('node:test');
 const assert = require('node:assert');
-const { createRoom, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, checkPcSecret, roomIdFor } = require('../relay/room');
+const { createRoom, MAX_FRAME, MAX_PHONES, MAX_PENDING, PENDING_MS, checkPcSecret, roomIdFor, PC_PROTOCOL, pcSecretFromProtocols } = require('../relay/room');
 const { startDevRelay } = require('../relay/dev-server');
 const { envelope, openEnvelope } = require('../mobile/frames');
 
@@ -93,15 +93,19 @@ test('PC secret: only the secret the room id was made from opens the PC slot', (
 test('dev relay: a PC with the wrong secret is refused and the real PC stays', async () => {
   const relay = await startDevRelay({ port: 0 });
   const room = roomIdFor('a'.repeat(64));
-  const open = (q) => new Promise((resolve) => {
-    const ws = new WebSocket(`${relay.url}/room/${room}?${q}`);
+  const open = (q, secret) => new Promise((resolve) => {
+    const ws = new WebSocket(`${relay.url}/room/${room}?${q}`, secret ? [PC_PROTOCOL, secret] : undefined);
     ws.onopen = () => resolve({ ws, open: true });
     ws.onerror = () => resolve({ ws, open: false });
   });
   try {
-    const real = await open('role=pc&secret=' + 'a'.repeat(64));
+    // The secret in the address is ignored: it must come in the handshake header, so it never lands in URL logs.
+    const inUrl = await open('role=pc&secret=' + 'a'.repeat(64));
+    assert.strictEqual(inUrl.open, false);
+    const real = await open('role=pc', 'a'.repeat(64));
+    assert.strictEqual(real.ws.protocol, PC_PROTOCOL); // the relay answers only the protocol name, never the secret
     assert.ok(real.open);
-    const fake = await open('role=pc&secret=' + 'b'.repeat(64));
+    const fake = await open('role=pc', 'b'.repeat(64));
     assert.ok(!fake.open);
     await new Promise((r) => setTimeout(r, 50));
     assert.strictEqual(real.ws.readyState, 1);
@@ -179,7 +183,7 @@ test('dev relay: two real WebSocket clients exchange a frame', async () => {
   const relay = await startDevRelay({ port: 0 });
   const room = roomIdFor('a'.repeat(64));
   const open = (role) => new Promise((resolve, reject) => {
-    const ws = new WebSocket(`${relay.url}/room/${room}?role=${role}`);
+    const ws = new WebSocket(`${relay.url}/room/${room}?role=${role}`, role === 'pc' ? [PC_PROTOCOL, 'a'.repeat(64)] : undefined);
     ws.binaryType = 'arraybuffer';
     ws.got = [];
     ws.onmessage = (e) => ws.got.push(openEnvelope(Buffer.from(e.data)));
@@ -187,7 +191,7 @@ test('dev relay: two real WebSocket clients exchange a frame', async () => {
     ws.onerror = reject;
   });
   try {
-    const pc = await open('pc&secret=' + 'a'.repeat(64));
+    const pc = await open('pc');
     const ph = await open('phone');
     const wait = (fn) => new Promise((r) => { const t = setInterval(() => { if (fn()) { clearInterval(t); r(); } }, 10); });
     await wait(() => ph.got.length >= 1); // hello: the PC is online
@@ -208,4 +212,12 @@ test('dev relay refuses a malformed room id', async () => {
   } finally {
     await relay.close();
   }
+});
+
+test('PC secret is read from the WebSocket protocol header', () => {
+  const s = 'c'.repeat(64);
+  assert.strictEqual(pcSecretFromProtocols(`${PC_PROTOCOL}, ${s}`), s);
+  assert.strictEqual(pcSecretFromProtocols(PC_PROTOCOL), '');
+  assert.strictEqual(pcSecretFromProtocols(`${s}`), ''); // the protocol name must be there too
+  assert.strictEqual(pcSecretFromProtocols(null), '');
 });

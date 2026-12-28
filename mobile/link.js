@@ -7,6 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const noise = require('./noise');
 const { envelope, openEnvelope, encodeMessage, decodeMessage, splitBody } = require('./frames');
+const { PC_PROTOCOL } = require('../relay/room');
 
 const PROLOGUE = Buffer.from('wasum-phone-link-v1');
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE']);
@@ -17,7 +18,7 @@ const MAX_NOTICES = 100;
 const NOTICE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const STABLE_MS = 60 * 1000; // online this long -> back-off starts from the beginning again
 
-// The PC secret goes to the relay in the connection address, so the address must be encrypted (wss://).
+// The PC secret goes to the relay in the connection handshake, so the connection must be encrypted (wss://).
 // ws:// is allowed only to this computer (local tests). Returns the cleaned address, '' for none, or throws.
 function checkRelayUrl(value) {
   const v = String(value || '').trim().replace(/\/+$/, '');
@@ -195,7 +196,8 @@ function createLink({
     state = 'connecting';
     let sock;
     try {
-      sock = new WebSocketImpl(`${url}/room/${id.roomId}?role=pc&secret=${id.pcSecret}`);
+      // The secret goes in the handshake header, not the address (see relay/room.js pcSecretFromProtocols).
+      sock = new WebSocketImpl(`${url}/room/${id.roomId}?role=pc`, [PC_PROTOCOL, id.pcSecret]);
     } catch (e) {
       logError('phone link: bad relay address:', e.message);
       return schedule();

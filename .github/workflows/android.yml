@@ -62,9 +62,12 @@ jobs:
           # Plain http only to the app's own local proxy (see mobile/README.md).
           mkdir -p gen/android/app/src/main/res/xml
           cp ../android/network_security_config.xml gen/android/app/src/main/res/xml/
+          # The generated project picks up every .pro file in app/. Without this one the QR scanner crashes the app.
+          cp ../android/proguard-mlkit.pro gen/android/app/
           MANIFEST=gen/android/app/src/main/AndroidManifest.xml
-          sed -i '0,/<application/s//<application android:networkSecurityConfig="@xml\/network_security_config"/' "$MANIFEST"
-          grep -n "networkSecurityConfig" "$MANIFEST"
+          # No backups: the app's folder holds the phone's private key, which must not be copied to the cloud.
+          sed -i '0,/<application/s//<application android:allowBackup="false" android:networkSecurityConfig="@xml\/network_security_config"/' "$MANIFEST"
+          grep -n 'allowBackup="false" android:networkSecurityConfig' "$MANIFEST"
 
       - name: Build (arm64)
         working-directory: mobile/src-tauri
@@ -79,6 +82,14 @@ jobs:
           UNSIGNED=$(find mobile/src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
           echo "unsigned: $UNSIGNED"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          # The scanner's registrar classes must keep their constructors (see mobile/android/proguard-mlkit.pro).
+          DEX=$(mktemp -d)
+          unzip -qo "$UNSIGNED" 'classes*.dex' -d "$DEX"
+          for d in "$DEX"/classes*.dex; do "$BT/dexdump" -l plain "$d"; done > "$DEX/dump.txt"
+          for c in common/internal/CommonComponentRegistrar vision/barcode/internal/BarcodeRegistrar vision/common/internal/VisionCommonRegistrar; do
+            awk -v c="Lcom/google/mlkit/$c;" '/^Class #/{p=0} /Class descriptor/ && index($0,c){p=1} p && /<init>/{f=1} END{exit !f}' "$DEX/dump.txt" \
+              || { echo "::error::$c lost its constructor: the QR scanner would crash"; exit 1; }
+          done
           if [ -n "${KS_B64:-}" ] && [ -n "${KS_PASSWORD:-}" ]; then
             echo "$KS_B64" | base64 -d > ks.p12
             echo "Signing with the project's release key."

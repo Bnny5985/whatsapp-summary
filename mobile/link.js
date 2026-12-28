@@ -115,6 +115,7 @@ function createLink({
   function onTransport(conn, payload) {
     let msg; let body;
     try { ({ msg, body } = decodeMessage(conn.tx.recv.decrypt(payload))); } catch { return drop(conn); }
+    if (!msg || typeof msg !== 'object') return drop(conn);
     if (msg.t === 'req') {
       if (conn.state !== 'online') return sendMsg(conn, { t: 'res', id: msg.id, status: 403, headers: { 'content-type': 'application/json; charset=utf-8' }, more: false }, Buffer.from('{"error":"not approved yet"}'));
       return bridge(conn, msg, body);
@@ -158,7 +159,14 @@ function createLink({
     headers['x-mobile-token'] = token;
     headers['x-mobile-device'] = conn.device.id;
     headers['content-length'] = String(body.length);
-    const req = http.request({ host: '127.0.0.1', port, method, path: reqPath, headers }, (res) => {
+    // node:http throws at once on a path or header it cannot send; that must answer 400, not escape.
+    let req;
+    try {
+      req = http.request({ host: '127.0.0.1', port, method, path: reqPath, headers }, onResponse);
+    } catch {
+      return fail(400, 'bad request');
+    }
+    function onResponse(res) {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
@@ -167,7 +175,7 @@ function createLink({
         reply(res.statusCode, out, Buffer.concat(chunks));
       });
       res.on('error', () => fail(502, 'upstream failed'));
-    });
+    }
     req.setTimeout(upstreamTimeoutMs, () => { req.destroy(); fail(504, 'the computer took too long'); });
     req.on('error', () => fail(502, 'upstream failed'));
     req.end(body);

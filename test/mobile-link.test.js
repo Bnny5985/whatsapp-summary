@@ -229,3 +229,19 @@ test('a link created with an unencrypted remote relay address stays off', () => 
   assert.strictEqual(l.status().relay, '');
   l.stop();
 });
+
+test('a request node:http cannot send (bad path or header) gets 400 and the link stays up', async () => {
+  const { phone } = await pairPhone('Bad input');
+  const crashes = [];
+  const onCrash = (e) => crashes.push(e);
+  process.on('uncaughtException', onCrash);
+  try {
+    assert.strictEqual((await phone.request('GET', '/api/x y')).status, 400);
+    assert.strictEqual((await phone.request('GET', '/api/mobile', { headers: { 'x-a': 'a\r\nb' } })).status, 400);
+    assert.strictEqual((await phone.request('GET', '/api/mobile')).status, 200);
+  } finally {
+    process.off('uncaughtException', onCrash);
+    phone.close();
+  }
+  assert.deepStrictEqual(crashes, []);
+});

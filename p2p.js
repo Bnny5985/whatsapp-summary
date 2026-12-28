@@ -156,7 +156,8 @@ function createP2P({ port, dataDir, log = () => {} }) {
     if (!child) return { ...base, devices: [], pairing: null };
     try {
       const s = await cmd('status');
-      return { ...base, relayUrl: s.relayUrl || info.relayUrl, devices: s.devices || [], pairing: s.pairing };
+      if (typeof s.online === 'boolean') info.online = s.online; // the startup event alone goes stale
+      return { ...base, online: info.online, relayUrl: s.relayUrl || info.relayUrl, devices: s.devices || [], pairing: s.pairing };
     } catch (err) {
       return { ...base, devices: [], pairing: null, error: err.message };
     }

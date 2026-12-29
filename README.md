@@ -1,6 +1,6 @@
 # WhatsApp Summary — local-first, read-only WhatsApp assistant
 
-**Beta 8 source candidate · Hebrew / RTL · Windows desktop · local AI**
+**Beta 8 Windows preview · Hebrew / RTL · Windows desktop · local AI**
 
 Summarize selected WhatsApp conversations on your own computer, organize explicit tasks and events, and keep an opt-in, source-backed memory separately for groups and contacts. The app uses local models by default; cloud providers are optional and require configuration. It does not send messages or automatically mark them as read. This project is independent of WhatsApp and Meta.
 
@@ -176,7 +176,7 @@ The phone-app tests drive the real bridge, so build it first (`cargo build` in `
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md).
 
-The project-owned source is licensed under [GPL-3.0-only](LICENSE). Third-party components retain their original licences, including MIT Baileys 7.3.1 and libsignal 7.0.1, and the SIL Open Font License for Rubik. See [third-party notices](THIRD-PARTY-NOTICES.md). The Beta 8 binary is not yet a public release; packaging notices, corresponding-source availability and dependency security are being reviewed. Automated release workflows still need an update; do not create a release tag from this review branch. The runtime dependency audit reported no findings on 29 December 2026; six moderate build-tool findings remain. Packaged runtime and responsive synthetic UI checks passed.
+The project-owned source is licensed under [GPL-3.0-only](LICENSE). Third-party components retain their original licences, including MIT Baileys 7.3.1 and libsignal 7.0.1, and the SIL Open Font License for Rubik. See [third-party notices](THIRD-PARTY-NOTICES.md). Beta 8 is a Windows preview candidate, with packaging notices and exact dependency locks included. Automated build workflows must be validated before creating a multi-platform v-prefixed release tag. Android and macOS compatibility is not yet verified. The runtime dependency audit reported no findings on 29 December 2026; six moderate build-tool findings remain. Packaged runtime and responsive synthetic UI checks passed.
 
 ### Notes
 

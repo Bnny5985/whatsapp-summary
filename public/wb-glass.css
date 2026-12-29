@@ -1,0 +1,131 @@
+/* WB molded glass system: scalable component surfaces, no raster text. */
+@font-face{font-family:Rubik;src:url('/public/fonts/rubik-hebrew.woff2') format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Rubik;src:url('/public/fonts/rubik-latin.woff2') format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{
+ --wb-charcoal:#0a110e;--wb-ink:#eefaf1;--wb-mint:#82e6ad;--wb-lime:#d7ee87;
+ --wb-panel:linear-gradient(145deg,rgba(53,86,65,.48),rgba(17,32,24,.73) 42%,rgba(10,19,15,.89));
+ --wb-rim:linear-gradient(130deg,rgba(224,255,233,.64),rgba(108,197,139,.18) 42%,rgba(45,122,79,.28) 76%,rgba(150,232,176,.35));
+ --wb-depth:inset 0 1px 2px rgba(235,255,239,.17),inset 0 -2px 2px rgba(0,0,0,.25),0 9px 26px -14px #000;
+ --wb-radius:22px;
+}
+.wb-glass,.card,.love-tile,.modal{
+ background:var(--wb-panel) padding-box,var(--wb-rim) border-box;
+ border:1px solid transparent;border-radius:var(--wb-radius);box-shadow:var(--wb-depth);
+ min-width:0;
+}
+.love-hero{background:radial-gradient(ellipse at 98% 1%,rgba(184,230,115,.16),transparent 62%),var(--wb-panel) padding-box,var(--wb-rim) border-box;border:1px solid transparent;border-radius:26px}
+.love-tile{border-radius:17px}
+.love-reply{background:linear-gradient(140deg,rgba(185,231,132,.15),rgba(18,38,26,.58)) padding-box,linear-gradient(145deg,#c5ed9982,#6aa97c30) border-box;border:1px solid transparent;border-radius:18px;box-shadow:inset 0 1px 0 #e8ffcd28}
+.sec-ico,.h-section.is-hot .sec-ico,.heart3d .core{
+ background:linear-gradient(155deg,#97e1a43d,#27643b45 50%,#0b261a99) padding-box,var(--wb-rim) border-box;
+ border:1px solid transparent;box-shadow:inset 0 1px 2px #e8ffeb44,0 3px 8px #0006;transform:none;color:var(--wb-ink);
+}
+.wb-icon{width:22px;height:22px;display:inline-block;object-fit:contain;flex:none;vertical-align:middle;filter:drop-shadow(0 1px 1px #0006)}
+.sec-ico .wb-icon{width:22px;height:22px}.heart3d .wb-icon{width:31px;height:31px}
+.btn .wb-icon{width:18px;height:18px}.nav .wb-icon{width:17px;height:17px;margin-inline-end:4px}
+.tabbar .wb-icon{width:24px;height:24px;margin:0}.love-tile h4 .wb-icon{width:20px;height:20px}
+.btn-primary{background:linear-gradient(145deg,rgba(201,255,191,.94),rgba(103,210,132,.85) 38%,rgba(62,174,108,.94));color:#092719;border:1px solid #d6ffca8c;box-shadow:inset 0 1px 1px #ffffff9a,0 4px 10px #0005}
+.btn:focus-visible,.tabbar a:focus-visible,.tabbar button:focus-visible{outline:2px solid var(--wb-lime);outline-offset:3px}
+.topbar,.tabbar{background:linear-gradient(145deg,rgba(40,68,49,.88),rgba(10,23,16,.96));box-shadow:inset 0 1px 0 #ceffd149,0 4px 15px #0008}
+.chip-brand{color:#d6f6bc}.chip-info{color:#bceccb;border-color:#65bd8b66}
+.h-section,.h-card,.love-name h2,.modal h2,.modal h3{overflow-wrap:anywhere}
+@media(max-width:600px){.wb-glass,.card,.modal{border-radius:19px}.love-hero{border-radius:22px}.tabbar{padding-bottom:4px}.wb-icon{flex-shrink:0}.btn-icon{min-height:44px;min-width:44px}.love-tile{border-radius:16px}}
+@media(prefers-reduced-motion:reduce){.wb-glass,.card,.btn{transition:none!important}.spinning{animation:none!important}}
+
+
+/* A glass tint, not an opaque rim underneath the whole card. */
+.wb-glass,.card,.love-tile,.modal{background:var(--wb-panel);border:1px solid #92d3a949;border-top-color:#c5f2ca77}
+.love-hero{background:radial-gradient(ellipse at 98% 1%,rgba(184,230,115,.12),transparent 62%),var(--wb-panel);border:1px solid #99d6ab55;border-top-color:#d0f5d087}
+.love-reply{background:linear-gradient(145deg,rgba(185,231,132,.15),rgba(18,38,26,.58));border:1px solid #c5ed9955;border-top-color:#def8bb75}
+.st-item .wb-icon{width:24px;height:24px}.st-sec h4 .wb-icon{width:20px;height:20px}
+html{scrollbar-color:#526d5d #101a14;scrollbar-width:thin}
+@media(min-width:1101px) and (max-width:1440px){
+ .topbar{padding-inline:18px;gap:8px}.topbar .brand{flex:0 0 auto}.topbar .brand small{max-width:100%;white-space:nowrap}
+ .topbar .nav{padding:3px;gap:0;min-width:0;flex-shrink:1}.topbar .nav a{padding:6px 6px;font-size:12px}.topbar .nav .wb-icon{width:15px;height:15px;margin-inline-end:2px}
+ .topbar .status{flex-shrink:1;min-width:0}.topbar .select{max-width:118px;padding-inline:9px}.topbar .btn{padding-inline:10px;white-space:nowrap}
+}
+
+/* Design reference: cast transparent glass, optical edge thickness and
+   discrete specular corners. The partner region alone has a peach tint.
+   These are scalable material treatments, not static artwork. */
+:root{
+ --wb-glass-tint: 101 211 153;
+ --wb-glass-surface: 37 79 57;
+ --wb-glass-light: 231 255 240;
+ --wb-glass-deep: 3 17 10;
+ --wb-frost: linear-gradient(146deg,rgb(var(--wb-glass-light)/.115),transparent 25%),radial-gradient(ellipse at 93% 0%,rgb(var(--wb-glass-tint)/.17),transparent 47%),linear-gradient(157deg,rgb(var(--wb-glass-surface)/.29),rgb(var(--wb-glass-deep)/.71) 61%,rgb(var(--wb-glass-surface)/.16));
+ --wb-optical-rim: inset 0 1px 1px rgb(var(--wb-glass-light)/.80),inset 1px 0 2px rgb(var(--wb-glass-tint)/.45),inset -1px 0 2px rgb(var(--wb-glass-light)/.31),inset 0 -2px 2px rgb(var(--wb-glass-tint)/.32),inset 0 0 0 3px rgb(var(--wb-glass-light)/.075),inset 0 5px 12px rgb(var(--wb-glass-light)/.055),0 2px 2px rgba(0,0,0,.62),0 8px 18px -8px rgba(0,0,0,.74);
+}
+:root:not([data-theme="light"]) body{background:radial-gradient(ellipse at 13% 1%,#1a402b40,transparent 47%),radial-gradient(ellipse at 92% 30%,#193b2b32,transparent 50%),#0b110e}
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.modal,.st-sec,.st-opt,.st-item){
+ background:var(--wb-frost);border:1px solid rgb(var(--wb-glass-tint)/.39);border-top-color:rgb(var(--wb-glass-light)/.65);box-shadow:var(--wb-optical-rim);
+}
+:root:not([data-theme="light"]) .card::before{
+ inset:1px;z-index:0;opacity:1;
+ background:radial-gradient(ellipse at 13% 0%,rgb(var(--wb-glass-light)/.92),transparent 62%) top left/23% 2px no-repeat,
+ radial-gradient(ellipse at 93% 100%,rgb(var(--wb-glass-light)/.69),transparent 68%) bottom right/25% 2px no-repeat,
+ linear-gradient(180deg,rgb(var(--wb-glass-light)/.36),transparent 45%) top left/2px 30% no-repeat;
+}
+:root:not([data-theme="light"]) .card::after{background:none;opacity:0}
+:root:not([data-theme="light"]) .card.tilting{transform:none;box-shadow:var(--wb-optical-rim)}
+:root:not([data-theme="light"]) :is(.btn,.sec-ico,.heart3d .core,.tabbar,.seg,.select,.field){
+ background:linear-gradient(153deg,rgb(var(--wb-glass-light)/.17),rgb(var(--wb-glass-tint)/.09) 37%,rgb(var(--wb-glass-deep)/.27) 74%,rgb(var(--wb-glass-light)/.12));
+ border:1px solid rgb(var(--wb-glass-tint)/.49);border-top-color:rgb(var(--wb-glass-light)/.75);
+ box-shadow:inset 0 1px 1px rgb(var(--wb-glass-light)/.52),inset 0 0 0 2px rgb(var(--wb-glass-light)/.065),inset 0 -2px 2px rgb(var(--wb-glass-tint)/.32),0 3px 7px #0007;
+}
+:root:not([data-theme="light"]) .btn-primary{
+ background:linear-gradient(151deg,#d6ffe4b8,#71dc9b8c 34%,#2b9463bd 70%,#99f4b48c);color:#061d11;border-top-color:#f0fff3;
+ box-shadow:inset 0 1px 2px #ffffffd1,inset 0 0 0 2px #c6ffdc44,inset 0 -2px 2px #96eabb80,0 4px 8px #0008;
+}
+:root:not([data-theme="light"]) .tabbar{background:linear-gradient(152deg,#caefd533,#28513bdf 23%,#12251bea 70%,#315b409e);backdrop-filter:blur(9px)}
+:root:not([data-theme="light"]) .topbar{background:linear-gradient(155deg,#baf3cd19,#162b20e8 45%,#0d1b13ee);border-bottom-color:#a6eab555;box-shadow:inset 0 1px 0 #e1ffe65c,0 5px 13px #0006}
+:root:not([data-theme="light"]) .love-hero{
+ --wb-glass-tint: 242 171 130;--wb-glass-surface: 91 61 46;--wb-glass-light: 255 234 220;--wb-glass-deep: 25 15 9;
+ --love:#eabda1;--love-2:#ffe2ce;--grad-love:linear-gradient(148deg,#ffe5d2,#d9a987);
+ background:var(--wb-frost);border-color:#edb89c60;border-top-color:#ffe0cdb7;box-shadow:var(--wb-optical-rim)
+}
+:root:not([data-theme="light"]) .love-hero :is(.love-tile,.love-reply){background:var(--wb-frost);border:1px solid #e4ab9160;border-top-color:#ffe2ce88;box-shadow:var(--wb-optical-rim)}
+:root:not([data-theme="light"]) .love-hero .love-state{background:#dc9d7925;border-color:#efbb9a72;color:#ffe6d4}
+:root:not([data-theme="light"]) .love-hero .love-reply b{color:#ffe3ce}
+:root:not([data-theme="light"]) .love-hero .love-reply .sugg{border-inline-start-color:#e9b097;background:#1b120d54}
+:root:not([data-theme="light"]) .love-hero .badge-new{background:#efc2a5;color:#27170f}
+:root:not([data-theme="light"]) .love-hero .btn-love{background:linear-gradient(150deg,#ffdfc8b5,#cc9373a1);color:#27170f}
+:root:not([data-theme="light"]) .love-hero .wb-icon{filter:hue-rotate(-115deg) saturate(.65) brightness(1.12) drop-shadow(0 1px 1px #0008)}
+:root:not([data-theme="light"]) .love-hero .check{border-color:#e5ae956b}
+:root:not([data-theme="light"]) .love-hero .check:checked{background:#e8b196}
+:root:not([data-theme="light"]) .love-hero .love-checks label:hover{background:#ffbe9320;border-color:#e9b09751}
+:root[data-theme="light"] :is(.wb-glass,.card,.modal,.love-tile,.st-sec,.st-opt,.st-item){background:var(--slab);border-color:var(--border-strong);box-shadow:var(--depth-2)}
+@media(prefers-reduced-motion:reduce){.card,.btn,.tabbar{transition:none!important}}
+
+:root:not([data-theme="light"]) .btn.btn-primary:not(.btn-love){background:linear-gradient(155deg,#c2f8d2,#69cc92 43%,#31945f 85%,#90e3ae);color:#092718;border-top-color:#f7fff9;box-shadow:inset 0 1px 2px #ffffffe0,inset 0 0 0 2px #d5ffdd55,inset 0 -2px 2px #7ac99a9c,0 4px 8px #0008}
+:root:not([data-theme="light"]) .love-hero{
+ --wb-frost:linear-gradient(146deg,rgb(255 225 201/.09),transparent 25%),radial-gradient(ellipse at 93% 0%,rgb(241 174 132/.12),transparent 55%),linear-gradient(157deg,rgb(90 57 43/.28),rgb(27 18 14/.65) 61%,rgb(64 44 33/.18));
+ --wb-optical-rim:inset 0 1px 1px #ffecded1,inset 1px 0 2px #eac5ac70,inset -1px 0 2px #ffebd74d,inset 0 -2px 2px #e5af955c,inset 0 0 0 3px #ffe4d013,inset 0 5px 12px #fff1e10e,0 2px 2px #0009,0 8px 18px -8px #000b;
+}
+:root:not([data-theme="light"]) .love-hero .meta{color:#c2b5ad}
+:root:not([data-theme="light"]) .love-hero .love-tile .wb-icon{filter:hue-rotate(-115deg) saturate(.65) brightness(1.12) drop-shadow(0 1px 1px #0008)}
+
+
+/* 14:19 creative correction — light tints the glass, not the glass material. */
+:root:not([data-theme="light"]) .love-hero{
+ --wb-glass-tint: 101 211 153;--wb-glass-surface: 37 79 57;--wb-glass-light: 231 255 240;--wb-glass-deep: 3 17 10;
+ --wb-frost:radial-gradient(ellipse at 98% 0%,#f8a5aa19,transparent 27%),radial-gradient(ellipse at 0% 100%,#db79bd0e,transparent 23%),linear-gradient(146deg,#e7fff01c,transparent 25%),linear-gradient(157deg,#254f394a,#03110ab5 61%,#254f3929);
+ --wb-optical-rim:inset 0 1px 1px #ffe4d5bd,inset 1px 0 2px #e4b9ae45,inset -1px 0 2px #e7fff04f,inset 0 -2px 2px #68cd9952,inset 0 0 0 3px #e9fff013,inset 0 5px 12px #fff1e10e,0 2px 2px #0009,0 8px 18px -8px #000b;
+ --love:#e9b8af;--love-2:#ffdad7;--grad-love:linear-gradient(148deg,#fbe1d3,#d79eab);
+ border-color:#84d0a65d;border-top-color:#f4b9b48f;
+}
+:root:not([data-theme="light"]) .love-hero::before{
+ background:linear-gradient(90deg,transparent,#ffcdb9b0 15%,#f4a5bcaf 38%,transparent 80%) top right/47% 2px no-repeat,
+ radial-gradient(ellipse at 0% 100%,#ed93d1b0,transparent 73%) bottom left/23% 2px no-repeat,
+ radial-gradient(ellipse at 99% 0%,#ffeddccf,transparent 67%) top right/13% 3px no-repeat;
+}
+:root:not([data-theme="light"]) .love-hero :is(.love-tile,.love-reply){background:var(--wb-frost);border-color:#83c6a15b;border-top-color:#f4b9b480;box-shadow:var(--wb-optical-rim)}
+:root:not([data-theme="light"]) .love-hero .love-state{background:#da96ae20;border-color:#edaeae78;color:#ffded7}
+:root:not([data-theme="light"]) .love-hero .love-reply b{color:#ffded7}
+:root:not([data-theme="light"]) .love-hero .love-reply .sugg{background:#0e1b14a0;border-inline-start-color:#e9a6ad}
+:root:not([data-theme="light"]) .love-hero .btn-love{background:linear-gradient(150deg,#fbe2d4c5,#d59ea9a3);color:#2a1520}
+:root:not([data-theme="light"]) .love-hero .badge-new{background:#efb5b8;color:#28151c}
+:root:not([data-theme="light"]) .love-hero .meta{color:#c4cbbf}
+:root:not([data-theme="light"]) .love-hero .wb-icon{filter:hue-rotate(-125deg) saturate(.58) brightness(1.15) drop-shadow(0 1px 1px #0008)}
+@media(max-width:700px){:root:not([data-theme="light"]) #settingsDialog{background:#101b15!important;backdrop-filter:none!important;box-shadow:none}}
+

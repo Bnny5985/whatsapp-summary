@@ -2,7 +2,7 @@
    Style follows the "glass + green glow" design: dark navy glass panels, a green accent with a soft violet second color. */
 
 /* ---------- accents (chosen in Settings > Look) ---------- */
-:root[data-accent="green"]  { --brand: #22e07a; --brand-2: #8b5cf6; --brand-soft: rgba(34, 224, 122, .14); --brand-line: rgba(34, 224, 122, .5); --grad-brand: linear-gradient(135deg, #16c96b, #22e07a 45%, #7c5cff); }
+:root[data-accent="green"]  { --brand: #34c77b; --brand-2: #1f9d63; --brand-soft: rgba(52, 199, 123, .14); --brand-line: rgba(52, 199, 123, .42); --grad-brand: linear-gradient(145deg, #3fd487, #1f9d63); }
 :root[data-accent="violet"] { --brand: #b46bff; --brand-2: #ff4fb8; --brand-soft: rgba(180, 107, 255, .16); --brand-line: rgba(180, 107, 255, .45); --grad-brand: linear-gradient(135deg, #8b5cf6, #d946ef 55%, #ff4fb8); }
 :root[data-accent="blue"]   { --brand: #38bdf8; --brand-2: #6366f1; --brand-soft: rgba(56, 189, 248, .15); --brand-line: rgba(56, 189, 248, .5); --grad-brand: linear-gradient(135deg, #0ea5e9, #38bdf8 45%, #6366f1); }
 :root[data-accent="pink"]   { --brand: #ff4f9a; --brand-2: #9b3bff; --brand-soft: rgba(255, 79, 154, .15); --brand-line: rgba(255, 79, 154, .5); --grad-brand: linear-gradient(135deg, #ff4f9a, #e8318a 45%, #9b3bff); }
@@ -44,21 +44,27 @@ main { display: flex; flex-direction: column; }
 .block.is-quiet .block-head { opacity: .7; cursor: pointer; }
 .block.is-quiet .block-head::after { content: "אין חדש · לחץ להצגה"; font-size: var(--fs-xs); color: var(--text-3); margin-inline-start: auto; }
 
+/* An open window belongs to the screen, not to the page. The glass theme gives .modal position:relative, and then a window that is opened
+   on a scrolled page starts at the top of the page: its close button is above the screen. */
+dialog.modal:modal { position: fixed !important; }
+.drawer { padding-top: calc(var(--s5) + env(safe-area-inset-top, 0px)); padding-bottom: calc(var(--s5) + env(safe-area-inset-bottom, 0px)); }
+
 /* ---------- settings window ---------- */
 dialog.settings-modal { width: min(1120px, 96vw); height: min(860px, 92vh); max-height: 92vh; padding: 0; overflow: hidden;
-  background: linear-gradient(160deg, rgba(20, 24, 48, .97), rgba(10, 13, 30, .98)); border: 1px solid var(--brand-line);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .04) inset, 0 30px 80px -20px rgba(0, 0, 0, .8), 0 0 60px -20px var(--brand); }
+  background: linear-gradient(160deg, rgba(20, 28, 25, .96), rgba(11, 16, 14, .98)); border: 1px solid var(--border-strong);
+  box-shadow: 0 1px 0 rgba(210, 255, 232, .12) inset, 0 24px 64px -20px rgba(0, 0, 0, .82); }
 :root[data-theme="light"] dialog.settings-modal { background: #fff; }
-.st-wrap { display: grid; grid-template-columns: 230px 1fr; height: 100%; }
-.st-nav { border-inline-end: 1px solid var(--border); padding: 18px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; background: rgba(255, 255, 255, .02); }
-.st-nav h3 { margin: 0 8px 12px; font: 800 var(--fs-lg) var(--font-head); }
+.st-mobile-bar { display: none; }
+.st-wrap { display: grid; grid-template-columns: 230px 1fr; height: 100%; overflow: hidden; }
+.st-nav { border-inline-end: 1px solid var(--border); padding: 18px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; background: rgba(215, 245, 232, .02); }
+.st-nav h3 { margin: 0 8px 12px; font: 700 var(--fs-lg) var(--font-head); }
 .st-nav button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: start; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent;
   background: none; color: var(--text-2); font: 600 var(--fs-sm) var(--font-head); cursor: pointer; }
 .st-nav button:hover { background: var(--surface-2); color: var(--text); }
-.st-nav button.on { color: var(--text); background: var(--brand-soft); border-color: var(--brand-line); box-shadow: 0 0 18px -8px var(--brand); }
+.st-nav button.on { color: var(--text); background: var(--brand-soft); border-color: var(--brand-line); }
 .st-nav button .ico { width: 22px; text-align: center; font-size: 16px; }
-.st-nav .st-dot { margin-inline-start: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); box-shadow: 0 0 8px var(--danger); }
-.st-main { overflow-y: auto; padding: 22px 26px 40px; position: relative; }
+.st-nav .st-dot { margin-inline-start: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.st-main { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 22px 26px 40px; position: relative; min-width: 0; }
 .st-close { position: absolute; inset-inline-end: 16px; top: 14px; }
 .st-main h2 { margin: 0 0 4px; font: 800 var(--fs-xl) var(--font-head); }
 .st-main .st-sub { margin: 0 0 18px; color: var(--text-3); font-size: var(--fs-sm); max-width: 70ch; }
@@ -75,7 +81,7 @@ dialog.settings-modal { width: min(1120px, 96vw); height: min(860px, 92vh); max-
 .st-opt { position: relative; display: block; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface-1); cursor: pointer; }
 .st-opt:hover { border-color: var(--brand-line); }
 .st-opt input { position: absolute; opacity: 0; pointer-events: none; }
-.st-opt:has(input:checked) { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 20px -10px var(--brand); }
+.st-opt:has(input:checked) { border-color: var(--brand); background: var(--brand-soft);  }
 .st-opt b { display: block; font-family: var(--font-head); }
 .st-opt span { display: block; font-size: var(--fs-xs); color: var(--text-3); margin-top: 2px; }
 .st-list { display: grid; gap: 8px; }
@@ -92,7 +98,7 @@ dialog.settings-modal { width: min(1120px, 96vw); height: min(860px, 92vh); max-
 .st-bar i { display: block; height: 100%; background: var(--grad-brand); border-radius: 99px; transition: width .4s; }
 .st-swatches { display: flex; gap: 10px; }
 .st-swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-.st-swatch.on { border-color: var(--text); box-shadow: 0 0 14px var(--brand); }
+.st-swatch.on { border-color: var(--text);  }
 .st-rec { border: 1px solid var(--brand-line); background: linear-gradient(160deg, var(--brand-soft), transparent); }
 .st-why { margin: 6px 0 0; padding-inline-start: 18px; font-size: var(--fs-xs); color: var(--text-2); }
 .st-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
@@ -105,12 +111,25 @@ dialog.settings-modal { width: min(1120px, 96vw); height: min(860px, 92vh); max-
 .st-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); cursor: pointer; }
 .st-check input { width: 18px; height: 18px; accent-color: var(--brand); }
 @media (max-width: 760px) {
-  dialog.settings-modal { width: 100vw; height: 100vh; max-height: 100vh; border-radius: 0; }
-  .st-wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .st-nav { flex-direction: row; overflow-x: auto; border-inline-end: 0; border-bottom: 1px solid var(--border); padding: 10px; }
+  /* %, not vw/dvh: with a larger text size (body zoom) those grow past the screen and take the close button with them. */
+  dialog.settings-modal { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; border: 0; inset: 0; overflow: hidden; }
+  .st-mobile-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; position: sticky; top: 0; z-index: 3;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) 10px calc(12px + env(safe-area-inset-left, 0px));
+    background: rgba(14, 20, 18, .96); border-bottom: 1px solid var(--border-strong); flex: none; }
+  .st-mobile-bar b { font: 700 var(--fs-lg) var(--font-head); }
+  .st-mobile-bar .btn { min-height: 44px; min-width: 44px; }
+  .st-wrap { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+  .st-nav { flex: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; border-inline-end: 0; border-bottom: 1px solid var(--border); padding: 8px 10px; gap: 6px; scrollbar-width: thin; scrollbar-color: rgba(140, 220, 180, .28) transparent; }
+  .st-nav::-webkit-scrollbar { height: 4px; }
+  .st-nav::-webkit-scrollbar-track { background: transparent; }
+  .st-nav::-webkit-scrollbar-thumb { background: rgba(140, 220, 180, .28); border-radius: 99px; }
   .st-nav h3 { display: none; }
-  .st-nav button { width: auto; white-space: nowrap; }
-  .st-main { padding: 16px; }
+  .st-nav button { width: auto; white-space: nowrap; min-height: 44px; padding: 0 12px; flex: none; }
+  .st-main { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 16px 14px calc(28px + env(safe-area-inset-bottom)); }
+  .st-main .st-close { display: none; }
+  .st-grid { grid-template-columns: 1fr; }
+  .st-opts { grid-template-columns: 1fr; }
+  .st-item { flex-wrap: wrap; }
 }
 
 /* ---------- care cards on the main screen ---------- */
@@ -138,6 +157,14 @@ dialog.settings-modal { width: min(1120px, 96vw); height: min(860px, 92vh); max-
 .care-log-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
 .care-log-row .grow { flex: 1; min-width: 0; }
 
-/* phone app pairing QR: dark modules on white in both themes, so every camera reads it */
-.mo-qr { background: #fff; padding: 12px; border-radius: 14px; width: 232px; max-width: 100%; margin: 12px 0 6px; }
-.mo-qr svg { display: block; width: 100%; height: auto; }
+/* ---------- first run: the local model ---------- */
+#setupOverlay { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; overflow: auto; background: rgba(4, 4, 10, .93); backdrop-filter: blur(8px); padding: 16px; }
+.setup-box { width: min(640px, 96vw); }
+.setup-box h2 { margin: 0 0 6px; }
+.setup-hw { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
+.setup-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--warn); }
+.setup-box .st-opt b i { font-style: normal; }
+.setup-box .st-opt:has(input:focus-visible) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.setup-agent { margin-top: 12px; }
+.setup-actions { margin-top: 14px; }
+.setup-done { font-size: 44px; margin: 8px 0; }

@@ -1,5 +1,5 @@
 # Adds the read-only "whatsapp-bot" MCP server to Claude Desktop, so Claude can search your
-# WhatsApp history, see Tslil's requests, tasks and events. (Remove: run with -Remove.)
+# WhatsApp history, see your partner's requests, tasks and events. (Remove: run with -Remove.)
 param([switch]$Remove)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot   # the bot folder (this script lives in scripts\)

@@ -2,6 +2,8 @@ const path = require('path');
 const sqlite3 = require('sqlite3');
 const { open } = require('sqlite');
 
+const { isPersonJid, isGroupJid, chatType, typeOfRow, realName, looksLikeId, UNKNOWN_SENDER } = require('./chattype');
+
 const DB_PATH = require('./paths').dataPath('whatsapp_history.db');
 
 let dbPromise = null;
@@ -109,7 +111,14 @@ function getDb() {
       await addColumn('chats', 'listen_mode', "listen_mode TEXT DEFAULT 'text_images_voice'");
       await addColumn('summaries', 'detail', "detail TEXT DEFAULT 'short'");
       await addColumn('chats', 'is_unknown', 'is_unknown INTEGER DEFAULT 0');
-      // Work chats: every event from this chat gets this prefix in its title (e.g. "שמשון").
+      // 1 = WhatsApp's own details contradict the id. The type is unknown then, and the chat is treated like a private one.
+      await addColumn('chats', 'type_conflict', 'type_conflict INTEGER DEFAULT 0');
+      // Older versions stored a group they knew only from its messages as a private chat. The id says what it is.
+      await db.exec(`
+        UPDATE chats SET is_group = 1, is_unknown = 0 WHERE chat_id LIKE '%@g.us' AND COALESCE(is_group, 0) = 0 AND COALESCE(type_conflict, 0) = 0;
+        UPDATE chats SET is_group = 0 WHERE is_group = 1 AND (chat_id LIKE '%@s.whatsapp.net' OR chat_id LIKE '%@c.us' OR chat_id LIKE '%@lid');
+      `);
+      // Work chats: every event from this chat gets this prefix in its title (e.g. "עבודה").
       await addColumn('chats', 'event_prefix', 'event_prefix TEXT');
       // Image gallery: 'people' | 'other' | 'ad' (ads are not kept on disk)
       await addColumn('messages', 'image_kind', 'image_kind TEXT');
@@ -189,6 +198,10 @@ function getDb() {
       // Names of people: saved = 1 is the name from the phone's address book, 0 is the name the person chose.
       // WhatsApp sends the address book only once (while linking), so it has to be kept here.
       await db.exec('CREATE TABLE IF NOT EXISTS contacts (id TEXT PRIMARY KEY, name TEXT NOT NULL, saved INTEGER DEFAULT 0);');
+      // One person, several WhatsApp ids: the anonymous "@lid" id -> the phone-number id.
+      await db.exec('CREATE TABLE IF NOT EXISTS contact_ids (lid TEXT PRIMARY KEY, phone TEXT NOT NULL);');
+      // Names the user typed in this program. They are kept apart from the names WhatsApp sends, so no sync can replace them.
+      await db.exec('CREATE TABLE IF NOT EXISTS contact_aliases (id TEXT PRIMARY KEY, alias TEXT NOT NULL, updated_at INTEGER);');
       await db.exec('CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id, timestamp);');
       // Time-block summaries: each 6-hour block of a chat is summarized once and kept (blocks.js).
       await db.exec(`
@@ -253,8 +266,8 @@ function getDb() {
       `);
       // Backfill chats that only exist in older message history.
       await db.exec(`
-        INSERT OR IGNORE INTO chats (chat_id, last_message_at)
-        SELECT chat_id, MAX(timestamp) FROM messages GROUP BY chat_id;
+        INSERT OR IGNORE INTO chats (chat_id, last_message_at, is_group)
+        SELECT chat_id, MAX(timestamp), chat_id LIKE '%@g.us' FROM messages GROUP BY chat_id;
       `);
       return db;
     });
@@ -275,6 +288,7 @@ async function withRetry(fn, retries = 3, delayMs = 250) {
 }
 
 async function saveMessage({ id, chat_id, sender_name, sender_id, content, type, timestamp, from_me = 0, media_path = null, image_kind = null }) {
+  if (isGroupJid(sender_id)) sender_id = null; // a group does not write messages: the writer is not known
   const db = await getDb();
   return withRetry(() =>
     db.run(
@@ -313,18 +327,24 @@ async function getRecentMessages(chat_id, limit = 50) {
 
 // New chats start as "not listening" - except private chats with numbers that aren't saved in
 // your phone (is_unknown), which are listened to automatically.
-async function upsertChat({ chat_id, name, is_group, last_message_at, is_unknown = null }) {
+// is_group: what WhatsApp says (true / false), or null when it says nothing. The id decides; a contradiction is kept until they agree.
+async function upsertChat({ chat_id, name, is_group = null, last_message_at, is_unknown = null }) {
   const db = await getDb();
+  const said = is_group === null ? null : Boolean(is_group);
+  const conflict = said === null ? null : chatType(chat_id) !== 'unknown' && chatType(chat_id, said) === 'unknown' ? 1 : 0;
+  const group = isGroupJid(chat_id) ? 1 : 0;
+  if (group && is_unknown !== null) is_unknown = 0;
   const unknown = is_unknown === null ? null : is_unknown ? 1 : 0;
   return withRetry(() =>
     db.run(
-      `INSERT INTO chats (chat_id, name, is_group, last_message_at, is_unknown, listen_mode) VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO chats (chat_id, name, is_group, last_message_at, is_unknown, listen_mode, type_conflict) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(chat_id) DO UPDATE SET
          name = COALESCE(excluded.name, chats.name),
-         is_group = excluded.is_group,
+         type_conflict = COALESCE(?, chats.type_conflict),
+         is_group = CASE WHEN COALESCE(?, chats.type_conflict, 0) = 1 THEN 0 ELSE ? END,
          is_unknown = COALESCE(?, chats.is_unknown),
          last_message_at = MAX(COALESCE(chats.last_message_at, 0), excluded.last_message_at)`,
-      [chat_id, name || null, is_group ? 1 : 0, last_message_at || 0, unknown || 0, unknown ? 'text,voice,images' : '', unknown]
+      [chat_id, realName(name), conflict ? 0 : group, last_message_at || 0, unknown || 0, unknown ? 'text,voice,images' : '', conflict || 0, conflict, conflict, group, unknown]
     )
   );
 }
@@ -416,7 +436,7 @@ async function getSenderStats(chat_id, sinceTs = 0, limit = 8) {
       `SELECT sender_id, sender_name, COUNT(*) AS count,
               MIN(timestamp) AS first_seen, MAX(timestamp) AS last_seen
        FROM messages
-       WHERE chat_id = ? AND timestamp >= ? AND COALESCE(from_me, 0) = 0
+       WHERE chat_id = ? AND timestamp >= ? AND COALESCE(from_me, 0) = 0 AND sender_id IS NOT NULL AND sender_id NOT LIKE '%@g.us'
        GROUP BY sender_id
        ORDER BY count DESC
        LIMIT ?`,
@@ -456,7 +476,7 @@ async function getActiveChatsSince(sinceTs, minMessages = 3) {
   return withRetry(() =>
     db.all(
       `SELECT m.chat_id, COUNT(*) AS count, c.name, c.rowid AS chat_rowid, COALESCE(c.muted, 0) AS muted,
-              COALESCE(c.is_unknown, 0) AS is_unknown, c.is_group, c.notes, c.group_profile, c.event_prefix, COALESCE(c.local_only, 0) AS local_only
+              COALESCE(c.is_unknown, 0) AS is_unknown, c.is_group, c.type_conflict, c.notes, c.group_profile, c.event_prefix, COALESCE(c.local_only, 0) AS local_only
        FROM messages m LEFT JOIN chats c ON c.chat_id = m.chat_id
        WHERE m.timestamp >= ?
        GROUP BY m.chat_id
@@ -559,7 +579,7 @@ async function listChatsWithStats(sinceTs) {
   const db = await getDb();
   return withRetry(() =>
     db.all(
-      `SELECT c.rowid, c.chat_id, c.name, c.is_group, c.muted, COALESCE(c.selected, 0) AS selected, c.last_message_at,
+      `SELECT c.rowid, c.chat_id, c.name, c.is_group, c.type_conflict, c.muted, COALESCE(c.selected, 0) AS selected, c.last_message_at,
               COALESCE(c.listen_mode, '') AS listen_mode, COALESCE(c.is_unknown, 0) AS is_unknown, c.event_prefix,
               c.group_profile, c.group_profile_at, COALESCE(c.local_only, 0) AS local_only, COALESCE(c.archive_images, 0) AS archive_images,
               (SELECT COUNT(*) FROM messages m WHERE m.chat_id = c.chat_id AND m.timestamp >= ?) AS recent_count,
@@ -865,7 +885,7 @@ const personKey = (id) => String(id || '').split('@')[0].replace(/\D/g, '') || n
 
 async function upsertPerson({ id, name = null, aliases = [], ids = [], message_count = null }) {
   const key = personKey(id);
-  if (!key) return null;
+  if (!key || (String(id).includes('@') && !isPersonJid(id))) return null; // a group is not a person
   const db = await getDb();
   const cur = await db.get('SELECT * FROM people WHERE id = ?', [key]);
   const merge = (json, add) => JSON.stringify([...new Set([...(JSON.parse(json || '[]')), ...add.filter(Boolean).map(String)])].slice(0, 20));
@@ -881,6 +901,7 @@ async function upsertPerson({ id, name = null, aliases = [], ids = [], message_c
 }
 
 async function getPerson(id) {
+  if (String(id || '').includes('@') && !isPersonJid(id)) return undefined;
   const db = await getDb();
   return withRetry(() => db.get('SELECT * FROM people WHERE id = ?', [personKey(id)]));
 }
@@ -901,7 +922,7 @@ async function topSenders(chatIds, sinceTs, limit = 15) {
   const db = await getDb();
   return withRetry(() => db.all(
     `SELECT sender_id, MAX(sender_name) AS sender_name, COUNT(*) AS count FROM messages
-     WHERE COALESCE(from_me, 0) = 0 AND sender_id IS NOT NULL AND timestamp >= ?
+     WHERE COALESCE(from_me, 0) = 0 AND sender_id IS NOT NULL AND sender_id NOT LIKE '%@g.us' AND timestamp >= ?
        AND chat_id IN (${chatIds.map(() => '?').join(',')})
      GROUP BY sender_id ORDER BY count DESC LIMIT ?`, [sinceTs, ...chatIds, limit]));
 }
@@ -912,15 +933,16 @@ async function getMessagesByPerson(ids, sinceTs, limit = 200) {
   const db = await getDb();
   return withRetry(() => db.all(
     `SELECT * FROM (
-       SELECT m.*, c.name AS chat_name, c.is_group FROM messages m LEFT JOIN chats c ON c.chat_id = m.chat_id
+       SELECT m.*, c.name AS chat_name, c.is_group, c.type_conflict FROM messages m LEFT JOIN chats c ON c.chat_id = m.chat_id
        WHERE m.sender_id IN (${ids.map(() => '?').join(',')}) AND m.timestamp >= ? AND COALESCE(m.from_me, 0) = 0
        ORDER BY m.timestamp DESC LIMIT ?
      ) ORDER BY timestamp ASC`, [...ids, sinceTs, limit]));
 }
 
+// about = 'learned': found by a model, not said by the user. Those are never facts; listUnverified shows them.
 async function listPersonFacts(person_id, limit = 30) {
   const db = await getDb();
-  return withRetry(() => db.all("SELECT * FROM daily_questions WHERE person_id = ? AND status = 'answered' ORDER BY id DESC LIMIT ?", [personKey(person_id), limit]));
+  return withRetry(() => db.all("SELECT * FROM daily_questions WHERE person_id = ? AND status = 'answered' AND COALESCE(about, '') != 'learned' ORDER BY id DESC LIMIT ?", [personKey(person_id), limit]));
 }
 
 // ---------- memory (group character + daily questions / facts) ----------
@@ -962,7 +984,15 @@ async function listQuestions({ status = 'open', chat_id, limit = 50, noPerson = 
 
 // Answered questions + hand-written facts = what the bot "knows". chat_id null = general facts.
 async function listMemoryFacts({ chat_id, limit = 30, noPerson = false } = {}) {
-  return listQuestions({ status: 'answered', chat_id, limit, noPerson });
+  return (await listQuestions({ status: 'answered', chat_id, limit, noPerson })).filter((f) => f.about !== 'learned');
+}
+/** What a model once wrote about people: profiles per chat and "learned" lines. Kept, shown as unverified, never used. */
+async function listUnverified() {
+  const db = await getDb();
+  return {
+    members: await withRetry(() => db.all("SELECT p.*, c.name AS chat_name FROM person_profiles p LEFT JOIN chats c ON c.chat_id = p.chat_id WHERE COALESCE(p.profile_text, '') != '' ORDER BY p.updated_at DESC LIMIT 100")),
+    learned: await withRetry(() => db.all("SELECT * FROM daily_questions WHERE about = 'learned' AND status IN ('answered', 'unverified') ORDER BY id DESC LIMIT 200")),
+  };
 }
 
 async function updateQuestion(id, fields) {
@@ -982,7 +1012,7 @@ async function upsertContacts(list) {
   const db = await getDb();
   let renamed = 0;
   for (const c of list) {
-    if (!c?.id || !c.name) continue;
+    if (!c?.id || !c.name || isGroupJid(c.id) || looksLikeId(c.name)) continue;
     await withRetry(() => db.run(
       `INSERT INTO contacts (id, name, saved) VALUES (?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, saved = excluded.saved WHERE excluded.saved >= contacts.saved`,
@@ -993,6 +1023,7 @@ async function upsertContacts(list) {
       [c.name, c.id, c.name, c.saved ? 1 : 0]));
     renamed += r.changes || 0;
   }
+  identityCache = null; // it holds these names
   return renamed;
 }
 /** People to pick from (partner picker): names saved in the phone first, then private chats. Search by any part of the name or number. */
@@ -1011,26 +1042,136 @@ async function searchPeople(q = '', limit = 30) {
   ));
   const seen = new Set();
   const out = [];
-  for (const r of rows) {
-    const key = String(r.id).split('@')[0];
-    if (seen.has(key) || !r.name || r.name === r.id) continue;
-    seen.add(key);
-    out.push({ id: r.id.replace(/@c\.us$/, '@s.whatsapp.net'), name: r.name, saved: Boolean(r.saved), phone: key });
+  const c = await identities();
+  const typed = [...c.aliases].filter(([, alias]) => !term || alias.includes(term)).map(([id, name]) => ({ id, name, saved: 0 })); // names typed here come first
+  for (const r of [...typed, ...rows]) {
+    const id = keyIn(c, r.id);
+    if (seen.has(id) || !r.name || r.name === r.id) continue;
+    seen.add(id);
+    out.push({ id, name: c.aliases.get(id) || r.name, saved: Boolean(r.saved), phone: id.endsWith('@lid') ? '' : id.split('@')[0] });
     if (out.length >= limit) break;
   }
   return out;
+}
+
+// ---------- one person, one name ----------
+// The same person can be 972501234567@s.whatsapp.net, ...:12@s.whatsapp.net (another device), ...@c.us (old engine) or
+// 1234567890@lid. All of them become one key; a name the user typed (alias) is stored under that key and put on every row
+// that leaves this file (withNames), so it wins over any name WhatsApp sends, on every screen, also after a restart.
+
+/** One spelling for an id: no device number, @c.us and plain digits as the phone form. Groups and unknown forms are returned as they are. */
+function normalizeJid(id) {
+  const t = String(id || '').trim().toLowerCase();
+  const m = /^(\d+)(?::\d+)?(?:@(s\.whatsapp\.net|c\.us|lid))?$/.exec(t);
+  if (!m) return t;
+  return m[2] === 'lid' ? `${m[1]}@lid` : `${m[1]}@s.whatsapp.net`;
+}
+let identityCache = null; // Promise<{ phoneOf, aliases }>, forgotten after every change
+function identities() {
+  identityCache ??= (async () => {
+    const db = await getDb();
+    const [ids, names] = [await withRetry(() => db.all('SELECT lid, phone FROM contact_ids')), await withRetry(() => db.all('SELECT id, alias FROM contact_aliases'))];
+    const out = { phoneOf: new Map(ids.map((r) => [r.lid, r.phone])), aliases: new Map(names.map((r) => [r.id, r.alias])), contacts: new Map() };
+    for (const r of await withRetry(() => db.all('SELECT id, name FROM contacts ORDER BY saved'))) if (isPersonJid(r.id) && realName(r.name)) out.contacts.set(keyIn(out, r.id), r.name); // a saved name comes last and wins
+    return out;
+  })().catch((err) => { identityCache = null; throw err; });
+  return identityCache;
+}
+const keyIn = (c, id) => { const j = normalizeJid(id); return c.phoneOf.get(j) || j; };
+/** The one id a person is known by here. An anonymous id becomes a phone number only when WhatsApp itself linked the two. */
+const canonicalId = async (id) => keyIn(await identities(), id);
+/** Every id under which messages of this person can be stored. */
+async function idsOf(id) {
+  const c = await identities(); const key = keyIn(c, id);
+  return [key, ...(key.endsWith('@lid') ? [] : [`${key.split('@')[0]}@c.us`]), ...[...c.phoneOf].filter(([, phone]) => phone === key).map(([lid]) => lid)];
+}
+/** The name typed here or known from the address book, or null. */
+async function nameOf(id) { const c = await identities(); const key = keyIn(c, id); return c.aliases.get(key) || c.contacts.get(key) || null; }
+/** Messages stored after a given row, oldest first: of one group, or of one person (their ids) in the chats the app listens to. */
+async function messagesAfterRow({ after = 0, limit = 500, chat_id = null, sender_ids = null }) {
+  const db = await getDb();
+  const who = sender_ids ? `m.sender_id IN (${sender_ids.map(() => '?').join(',')}) AND COALESCE(m.from_me, 0) = 0` : 'm.chat_id = ?';
+  return withRetry(() => db.all(
+    `SELECT m.rowid AS row, m.*, c.is_group, c.type_conflict FROM messages m JOIN chats c ON c.chat_id = m.chat_id
+     WHERE m.rowid > ? AND ${who} AND COALESCE(c.listen_mode, '') != '' ORDER BY m.rowid LIMIT ?`, [after, ...(sender_ids || [chat_id]), limit]));
+}
+async function lastMessageRow() { const db = await getDb(); return (await withRetry(() => db.get('SELECT MAX(rowid) AS n FROM messages')))?.n || 0; }
+
+/** These two ids are the same person. A name that was typed under the @lid id moves to the phone number. */
+async function linkIdentity(a, b) {
+  const pair = [normalizeJid(a), normalizeJid(b)];
+  const lid = pair.find((x) => x.endsWith('@lid')); const phone = pair.find((x) => x.endsWith('@s.whatsapp.net'));
+  if (!lid || !phone) return false;
+  if ((await identities()).phoneOf.get(lid) === phone) return false;
+  const db = await getDb();
+  await withRetry(() => db.run('INSERT INTO contact_ids (lid, phone) VALUES (?, ?) ON CONFLICT(lid) DO UPDATE SET phone = excluded.phone', [lid, phone]));
+  await withRetry(() => db.run('INSERT OR IGNORE INTO contact_aliases (id, alias, updated_at) SELECT ?, alias, updated_at FROM contact_aliases WHERE id = ?', [phone, lid]));
+  await withRetry(() => db.run('DELETE FROM contact_aliases WHERE id = ?', [lid]));
+  identityCache = null;
+  return true;
+}
+async function samePerson(a, b) { const c = await identities(); return keyIn(c, a) === keyIn(c, b); }
+async function getAlias(id) { const c = await identities(); return c.aliases.get(keyIn(c, id)) || null; }
+/** Empty = go back to the name from WhatsApp. Private chats only: a group has its own name. */
+async function setAlias(id, alias) {
+  const key = keyIn(await identities(), id);
+  if (!isPersonJid(key)) throw new Error('אפשר לתת כינוי רק לשיחה פרטית');
+  const name = String(alias || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 40);
+  const db = await getDb();
+  if (name) await withRetry(() => db.run('INSERT INTO contact_aliases (id, alias, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET alias = excluded.alias, updated_at = excluded.updated_at', [key, name, Math.floor(Date.now() / 1000)]));
+  else await withRetry(() => db.run('DELETE FROM contact_aliases WHERE id = ?', [key]));
+  identityCache = null;
+  return name || null;
+}
+/** The chat of a person under any of their ids; the one with the newest message first. */
+async function findPersonChat(id) {
+  const c = await identities(); const key = keyIn(c, id); const user = key.split('@')[0];
+  const ids = [key, `${user}@c.us`, ...[...c.phoneOf].filter(([, phone]) => phone === key).map(([lid]) => lid)];
+  const db = await getDb();
+  const row = await withRetry(() => db.get(`SELECT rowid, * FROM chats WHERE chat_id IN (${ids.map(() => '?').join(',')}) ORDER BY COALESCE(last_message_at, 0) DESC LIMIT 1`, ids));
+  return withNames(row || null);
+}
+/**
+ * Put the typed names on rows (one row, a list, or nothing). The stored rows are not changed. A technical id is never handed out as a
+ * name: a known contact name takes its place, or a neutral word. Chats also get chat_type: group | direct | unknown (chattype.js).
+ */
+async function withNames(rows) {
+  if (!rows) return rows;
+  const c = await identities();
+  const aliasOf = (id) => (id ? c.aliases.get(keyIn(c, id)) : null);
+  const fix = (r) => {
+    if (!r || typeof r !== 'object') return r;
+    const out = { ...r };
+    const chat = aliasOf(r.chat_id);
+    if (chat && 'name' in r) out.name = chat;
+    if (chat && 'chat_name' in r) out.chat_name = chat;
+    const sender = r.from_me ? null : aliasOf(r.sender_id);
+    if (sender && 'sender_name' in r) out.sender_name = sender;
+    else if ('sender_name' in r && !realName(r.sender_name)) out.sender_name = r.from_me ? 'אני' : (isPersonJid(r.sender_id) && c.contacts.get(keyIn(c, r.sender_id))) || UNKNOWN_SENDER;
+    if (isGroupJid(r.sender_id)) out.sender_id = null; // stored by an older version
+    if ('name' in r && looksLikeId(out.name)) out.name = null;
+    if ('chat_name' in r && looksLikeId(out.chat_name)) out.chat_name = null;
+    if ('is_group' in r && 'chat_id' in r) { out.chat_type = typeOfRow(r); out.is_group = out.chat_type === 'group' ? 1 : 0; }
+    if ('aliases' in r && 'ids' in r) { // a row of `people`: the key is digits only
+      const person = [r.id, `${r.id}@lid`, ...(() => { try { return JSON.parse(r.ids || '[]'); } catch { return []; } })()].map(aliasOf).find(Boolean);
+      if (person) out.name = person;
+    }
+    return out;
+  };
+  return Array.isArray(rows) ? rows.map(fix) : fix(rows);
 }
 
 async function listContacts() {
   const db = await getDb();
   return withRetry(() => db.all('SELECT id, name, saved FROM contacts'));
 }
-// Private chats that still have no name get one from what we already know.
+// Private chats get their name from what we already know: a name saved in the phone always, a chosen name only when there is none.
 async function nameChatsFromContacts() {
   const db = await getDb();
   return withRetry(() => db.run(
     `UPDATE chats SET name = (SELECT name FROM contacts WHERE contacts.id = chats.chat_id)
-     WHERE COALESCE(is_group, 0) = 0 AND (COALESCE(name, '') = '' OR name = chat_id) AND chat_id IN (SELECT id FROM contacts)`));
+     WHERE COALESCE(is_group, 0) = 0 AND EXISTS (SELECT 1 FROM contacts c WHERE c.id = chats.chat_id
+       AND (COALESCE(chats.name, '') = '' OR chats.name = chats.chat_id OR (c.saved = 1 AND chats.name != c.name)))`));
 }
 async function setChatArchiveImages(rowid, on) {
   const db = await getDb();
@@ -1144,4 +1285,15 @@ module.exports = {
   getChatQa,
   upsertPersonProfile,
   getPersonProfiles,
+  listUnverified, canonicalId, idsOf, nameOf, messagesAfterRow, lastMessageRow,
+  normalizeJid, linkIdentity, samePerson, getAlias, setAlias, findPersonChat, withNames,
 };
+
+// Everything that hands out a name of a chat or a person. A new read with a name in it belongs in this list.
+for (const fn of ['getChat', 'getChatByRowid', 'listRecentChats', 'getActiveChatsSince', 'listChatsWithStats', 'getSelectedChats', 'findChatByNamePattern', 'findAnyChatByName',
+  'listUnknownChats', 'listListeningChats', 'getRecentMessages', 'getMessagesSince', 'getMessagesBetween', 'getMessageById', 'searchMessages', 'getMessagesByPerson', 'getMessagesBySender',
+  'listUntranscribedVoices', 'getSenderStats', 'topSenders', 'messagesAfterRow', 'getPersonProfiles', 'getPerson', 'listPeople', 'listPersonFacts', 'listQuestions', 'listMemoryFacts', 'getQuestion', 'getQuestionByTelegramId',
+  'insertEvent', 'findSimilarEvent', 'getEvent', 'getEventsBetween', 'getPendingEvents', 'getEventsForChatFrom', 'listTasks', 'listGallery']) {
+  const read = module.exports[fn];
+  module.exports[fn] = async (...args) => withNames(await read(...args));
+}

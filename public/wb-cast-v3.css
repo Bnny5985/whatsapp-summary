@@ -1,0 +1,136 @@
+
+/* Real Blender cast panes + VectorCraft action art, dedicated optical shapes.
+   Existing markup, functionality, content, typography and navigation unchanged.
+   All art stays within each component. Straight edge runs may resize; corners don't. */
+:root:not([data-theme="light"]){--bg:#192822;--bg-2:#253b31;--text:#f0f8f2;--text-2:#d5e4d9;--text-3:#a7bbad;--surface-1:rgba(197,232,210,.06);--surface-2:rgba(197,232,210,.09)}
+:root:not([data-theme="light"]) body{background:radial-gradient(ellipse at 18% 0%,#425d4a 0%,#23372b 39%,#101a15 85%);}
+:root:not([data-theme="light"]) .scene{background:none}
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal){
+ position:relative;isolation:isolate;min-width:0;background:none!important;border:1px solid transparent!important;box-shadow:none!important;
+ --cast-art:url('/public/wb-cast-compact-card.png');--cast-rim:23px;
+}
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal)::before{
+ content:"";display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;border:solid transparent;border-width:var(--cast-rim);border-radius:0;
+ border-image-source:var(--cast-art);border-image-slice:76 86 76 86 fill;border-image-width:var(--cast-rim);border-image-repeat:stretch;
+ opacity:1!important;background:none!important;box-shadow:none!important;filter:none!important;transform:none!important;
+}
+:root:not([data-theme="light"]) :is(.card,.love-hero,.love-tile,.love-reply,.st-sec,.modal)::after{display:none!important}
+:root:not([data-theme="light"]) .card.tilting{transform:none!important}
+:root:not([data-theme="light"]) .love-hero{--cast-art:url('/public/wb-cast-partner-card.png');--cast-rim:32px;--love:#e9b8af;--love-2:#ffdad7}
+:root:not([data-theme="light"]) .love-reply{--cast-art:url('/public/wb-cast-partner-card.png');--cast-rim:24px}
+:root:not([data-theme="light"]) .love-hero .love-tile{--cast-art:url('/public/wb-cast-compact-card.png');--cast-rim:20px}
+:root:not([data-theme="light"]) .love-hero .love-state{color:#ffddd3;background:#8c56602c!important;border-color:#bd929d70!important}
+:root:not([data-theme="light"]) .love-hero .love-reply b{color:#ffdfd6}
+:root:not([data-theme="light"]) .love-hero .love-reply .sugg{background:#19281f80;border-inline-start-color:#d8a8ac}
+:root:not([data-theme="light"]) .love-hero .badge-new{background:#edb9ba;color:#26171a}
+:root:not([data-theme="light"]) .love-hero .wb-icon{filter:hue-rotate(-115deg) saturate(.58) brightness(1.1)}
+:root:not([data-theme="light"]) :is(.btn,.sec-ico,.heart3d .core){position:relative;isolation:isolate;background:transparent!important;border:1px solid transparent!important;box-shadow:none!important;text-shadow:0 1px 2px #0008}
+:root:not([data-theme="light"]) .btn:not(.btn-icon){min-height:44px;padding-block:8px;max-width:100%;color:#f1fff6!important}
+:root:not([data-theme="light"]) .btn:not(.btn-icon)::before{
+ content:"";display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;
+ border:solid transparent;border-width:0 22px;
+ border-image-source:url('/public/wb-cast-action.svg');border-image-slice:0 43 0 43 fill;border-image-width:0 22px;border-image-repeat:stretch;
+ background:none!important;box-shadow:none!important;opacity:1!important;transform:none!important;
+}
+:root:not([data-theme="light"]) .btn-primary:not(.btn-love){color:#e0ffdb!important;font-weight:600}
+:root:not([data-theme="light"]) .btn-love{color:#ffddd5!important}
+:root:not([data-theme="light"]) :is(.btn.btn-icon,.sec-ico,.heart3d .core)::before{
+ content:"";display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;background:url('/public/wb-cast-icon-circle.png') center/contain no-repeat!important;border:0!important;box-shadow:none!important;opacity:1!important;
+}
+:root:not([data-theme="light"]) .btn-icon{min-width:44px;min-height:44px}
+:root:not([data-theme="light"]) .topbar{background:#1e3226f2;border-bottom:1px solid #7aa68a58;box-shadow:0 4px 18px #0003}
+:root:not([data-theme="light"]) .tabbar{background:#243d30ec!important;border:1px solid #bbdac157!important;box-shadow:0 5px 18px #0005!important}
+:root:not([data-theme="light"]) :is(.st-opt,.st-item,.seg,.select,.field){background:#263c3160!important;border-color:#aec9ba40!important;box-shadow:none!important}
+:root:not([data-theme="light"]) :is(.st-opt,.st-item)::before{display:none!important}
+:root:not([data-theme="light"]) .meta{color:#b9ccc0}
+@media(min-width:900px){:root:not([data-theme="light"]) .card:not(.love-hero){--cast-art:url('/public/wb-cast-wide-panel.png');--cast-rim:27px}}
+@media(max-width:700px){
+ :root:not([data-theme="light"]) #settingsDialog{inset:0!important;width:100%!important;max-width:100%!important;margin:0!important;background:#1d2e24!important;overflow-x:clip!important}
+ :root:not([data-theme="light"]) #settingsDialog::before{display:none!important}
+ :root:not([data-theme="light"]) .love-hero{--cast-rim:23px}
+ :root:not([data-theme="light"]) .tabbar{position:fixed!important;bottom:max(8px,env(safe-area-inset-bottom));z-index:110;inset-inline:8px}
+ :root:not([data-theme="light"]) .love-tile{--cast-rim:18px}
+}
+
+/* The rendered contour now sits inside the existing component padding,
+   not under the label, with the shadow feathered only at the image edge. */
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal){--cast-art:url('/public/wb-cast-compact-card-fit.png');--cast-rim:28px}
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal)::before{border-image-slice:60 64 60 64 fill}
+:root:not([data-theme="light"]) .love-hero{--cast-art:url('/public/wb-cast-partner-card-fit.png');--cast-rim:32px;padding:24px!important}
+:root:not([data-theme="light"]) .love-reply{--cast-art:url('/public/wb-cast-partner-card-fit.png');--cast-rim:28px;padding:20px!important}
+:root:not([data-theme="light"]) .love-hero .love-tile{--cast-art:url('/public/wb-cast-compact-card-fit.png');--cast-rim:24px;padding:16px!important}
+:root:not([data-theme="light"]) .st-sec{padding:20px!important}
+@media(min-width:900px){:root:not([data-theme="light"]) .card:not(.love-hero){--cast-art:url('/public/wb-cast-wide-panel-fit.png');--cast-rim:30px}}
+@media(max-width:700px){
+ :root:not([data-theme="light"]) .love-hero{--cast-rim:26px;padding:17px!important}
+ :root:not([data-theme="light"]) .love-reply{padding:15px!important;--cast-rim:23px}
+ :root:not([data-theme="light"]) .love-hero .love-tile{padding:14px!important;--cast-rim:22px}
+ :root:not([data-theme="light"]) .st-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;gap:4px;padding:5px 8px}
+ :root:not([data-theme="light"]) .st-nav button{width:100%;min-width:0;justify-content:center;white-space:normal;min-height:44px;padding:4px;line-height:1.15;font-size:11px;overflow-wrap:anywhere;gap:4px}
+ :root:not([data-theme="light"]) .st-nav button .wb-icon{width:16px;height:16px}
+}
+
+
+/* v3 — Deep malachite + young leaf. Optical artwork unchanged; color grade only. */
+:root:not([data-theme="light"]){
+ --bg:#0b261c;--bg-2:#173a26;--text:#f4fae9;--text-2:#dbebd2;--text-3:#bdd4bd;
+ --brand:#bce96f;--brand-2:#39b882;--brand-soft:#9ddc6524;--brand-line:#a5e46d80;
+ --grad-brand:linear-gradient(145deg,#c8ed83,#40bd84);
+ --love:#ddebcf;--love-2:#f4fae9;--wb-lime:#c8ed83
+}
+:root:not([data-theme="light"]) body{background:#0b261c url('/public/wb-cast-background.svg') center top/cover fixed no-repeat!important}
+:root:not([data-theme="light"]) .scene{background:none!important}
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal)::before{
+ background:linear-gradient(147deg,#28614588,#104c3688 48%,#294d2180) padding-box!important;
+ border-radius:25px;filter:saturate(1.3) brightness(1.22)!important;
+}
+:root:not([data-theme="light"]) :is(.love-hero,.love-reply)::before{filter:saturate(1.15) brightness(1.16)!important;background:linear-gradient(145deg,#24533972,#0d362980 60%,#33502472) padding-box!important}
+:root:not([data-theme="light"]) .love-hero{
+ --love:#c9ed9c;--love-2:#edf9df;--grad-love:linear-gradient(145deg,#cced83,#5dd6a2);
+ color:var(--text)
+}
+:root:not([data-theme="light"]) .love-hero :is(h2,h3,h4,b,.love-state,.btn-love,.due,.quote,.sugg,.meta){color:#edf7e4!important}
+:root:not([data-theme="light"]) .love-hero .love-state{background:#284b33bd!important;border-color:#abda8b70!important}
+:root:not([data-theme="light"]) .love-hero .love-reply .sugg{background:#102e22c9;border-inline-start-color:#b9df78}
+:root:not([data-theme="light"]) .love-hero .badge-new{background:#c3ed80!important;color:#123a26!important}
+:root:not([data-theme="light"]) .love-hero .wb-icon,:root:not([data-theme="light"]) .love-hero .love-tile .wb-icon{filter:none!important}
+:root:not([data-theme="light"]) .love-hero .check{border-color:#a4ca9a80}
+:root:not([data-theme="light"]) .love-hero .check:checked{background:#9ddd75}
+:root:not([data-theme="light"]) .love-hero .love-checks label:hover{background:#a4d77520;border-color:#a5dc7860}
+:root:not([data-theme="light"]) .btn:not(.btn-icon)::before{border-image-source:url('/public/wb-cast-action.svg')}
+:root:not([data-theme="light"]) .btn-primary:not(.btn-love)::before{border-image-source:url('/public/wb-cast-primary.svg')}
+:root:not([data-theme="light"]) :is(.btn,.btn-primary,.btn-love){color:#f2fae7!important}
+:root:not([data-theme="light"]) .topbar{background:#123927ec;border-bottom-color:#aedc657d}
+:root:not([data-theme="light"]) .tabbar{background:linear-gradient(120deg,#153c2af4,#1c4d37f5 53%,#365b2af5)!important;border-color:#b0dd6d70!important}
+:root:not([data-theme="light"]) :is(.nav,.tabbar) a.is-love{color:#eaf7d9!important}
+:root:not([data-theme="light"]) :is(.nav,.tabbar) a.active{color:#c8f086!important}
+:root:not([data-theme="light"]) :is(.st-item,.st-opt,.seg,.select,.field){background:#153f2d9e!important;border-color:#8fcd7f55!important}
+:root:not([data-theme="light"]) .meta{color:#c5d9c4!important}
+@media(max-width:700px){
+ :root:not([data-theme="light"]) body{background-image:url('/public/wb-cast-background-mobile.svg')!important}
+ :root:not([data-theme="light"]) #settingsDialog{background:#123425 url('/public/wb-cast-background-mobile.svg') center/cover fixed!important}
+}
+
+
+/* VectorCraft optical frame: dedicated transparent vector export, thick polished edge + baked soft cast shadows.
+   Frame slice matches native 640x400 artwork. Partner tint remains only in the reflected light. */
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal){--cast-art:url('/public/wb-cast-pane.svg');--cast-rim:34px}
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal)::before{
+ border-image-slice:69 76 76 76 fill!important;background:none!important;
+ filter:none!important;border-radius:0;
+}
+:root:not([data-theme="light"]) .love-hero,:root:not([data-theme="light"]) .love-reply{--cast-art:url('/public/wb-cast-pane-partner.svg');--cast-rim:36px}
+:root:not([data-theme="light"]) .love-hero .love-tile{--cast-art:url('/public/wb-cast-pane.svg');--cast-rim:28px}
+:root:not([data-theme="light"]) .card:not(.love-hero){--cast-art:url('/public/wb-cast-pane.svg');--cast-rim:34px}
+:root:not([data-theme="light"]) .love-hero .love-tile{backdrop-filter:blur(6px)}
+:root:not([data-theme="light"]) .love-hero .love-reply{backdrop-filter:blur(8px)}
+:root:not([data-theme="light"]) .love-reply .sugg{background:#082e21a8}
+@media(max-width:700px){
+ :root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal){--cast-rim:27px}
+ :root:not([data-theme="light"]) .love-hero{--cast-rim:30px}
+ :root:not([data-theme="light"]) .love-hero .love-tile{--cast-rim:23px}
+}
+/* The light wraps around the beveled pane; actual background is optically softened through it. */
+:root:not([data-theme="light"]) :is(.wb-glass,.card,.love-tile,.love-reply,.st-sec,.modal)::before{
+ backdrop-filter:blur(4px);border-radius:23px;
+}

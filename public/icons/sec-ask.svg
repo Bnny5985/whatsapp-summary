@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="2" y1="2" x2="18" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>sec-ask.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M12 2 C14 8 16 10 22 12 C16 14 14 16 12 22 C10 16 8 14 2 12 C8 10 10 8 12 2 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 7 L12 17 M7 12 L17 12" fill="none" stroke="#ffffff" stroke-opacity="0.72" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

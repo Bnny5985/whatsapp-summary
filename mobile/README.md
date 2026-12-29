@@ -66,12 +66,28 @@ cargo tauri ios dev
 cargo tauri ios build
 ```
 
-After `android init`, one manual step: let the WebView load the dashboard from the app's own `http://127.0.0.1`.
+The launcher icon comes from the approved `public/icon-512.png`. After a change of that file (needs `npm ci` in `wa`), from the
+repository root:
+
+```bash
+node scripts/build-android-icons.js
+```
+
+After `android init`, also copy the contents of `src-tauri/icons/android/` to `gen/android/app/src/main/res/`, and
+`android/MainActivity.kt` over `gen/android/app/src/main/java/io/github/bnny5985/wasummary/MainActivity.kt`. That activity keeps
+the page between the system bars and the keyboard, and lets Back close the open window (`public/back.js`) instead of the app.
+
+An update in place needs the same package ID, the same signing key and a higher version code than the installed app. Raise
+`version` in `src-tauri/tauri.conf.json` for every APK (0.3.0 = code 3000, 0.3.1 = 3001).
+
+After `android init`, copy `android/proguard-mlkit.pro` (next to this README) to `gen/android/app/`. Without it, opening
+the QR scanner crashes a release build. Then one more manual step: let the WebView load the dashboard from the app's own `http://127.0.0.1`.
 Traffic to the computer is still end-to-end encrypted by Iroh. Copy the file
 `android/network_security_config.xml` (next to this README) to `gen/android/app/src/main/res/xml/`, and in
-`gen/android/app/src/main/AndroidManifest.xml` add this to `<application>`:
+`gen/android/app/src/main/AndroidManifest.xml` add this to `<application>` (no backups, because the app's folder holds
+the phone's private key):
 ```xml
-android:networkSecurityConfig="@xml/network_security_config"
+android:allowBackup="false" android:networkSecurityConfig="@xml/network_security_config"
 ```
 
 On iOS, `src-tauri/Info.ios.plist` is merged automatically. It adds the camera message and `NSAllowsLocalNetworking`

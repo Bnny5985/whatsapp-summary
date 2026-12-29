@@ -3,6 +3,7 @@
 // Secrets are only ever written here; they are never sent back to the browser.
 const fs = require('fs');
 const { dataPath } = require('./paths');
+const { normalizeBaseUrl, repairSavedUrl } = require('./llmtext');
 
 const ENV_FILE = dataPath('.env');
 const KEY_RE = /^[A-Z][A-Z0-9_]*$/;
@@ -83,11 +84,11 @@ function readCloud(env) {
 
 function publicSettings() {
   const env = readEnv();
-  const url = env.LLM_BASE_URL || env.LM_STUDIO_URL || '';
+  const url = repairSavedUrl(env.LLM_BASE_URL || env.LM_STUDIO_URL || '');
   const engine = env.LOCAL_ENGINE || (url ? (url.includes(':11434') ? 'ollama' : url.includes(':1234') ? 'lmstudio' : AI_PRESETS.find((p) => p.url === url && p.cloud) ? 'cloud' : 'custom') : 'builtin');
   return {
     ai: { url, model: env.LLM_MODEL || '', has_key: Boolean(env.LLM_API_KEY), preset: AI_PRESETS.find((p) => p.url === url)?.id || (url ? 'custom' : '') },
-    local: { engine, url, model: env.LLM_MODEL || '', fast_model: env.FAST_MODEL || '', gpu: env.LOCAL_GPU || 'auto', context: Number(env.LOCAL_CONTEXT) || 8192 },
+    local: { engine, url, model: env.LLM_MODEL || '', fast_model: env.FAST_MODEL || '', gpu: env.LOCAL_GPU || 'auto', context: Number(env.LOCAL_CONTEXT) || 0, configured: Boolean(env.LOCAL_ENGINE || url) }, // context 0 = automatic
     cloud: readCloud(env),
     agents: { jobs: agentJobs(env), all: AGENT_JOBS },
     privacy: { mode: PRIVACY_MODES.includes(env.PRIVACY_MODE) ? env.PRIVACY_MODE : 'hybrid' },
@@ -103,9 +104,9 @@ function saveLocal({ engine, url, model, fast_model, gpu, context }) {
   if (!['builtin', 'lmstudio', 'ollama', 'custom', 'cloud'].includes(engine)) throw new Error('מנוע לא מוכר');
   if (engine === 'builtin') {
     changes.LOCAL_GPU = ['auto', 'vulkan', 'cpu'].includes(gpu) ? (gpu === 'auto' ? '' : gpu) : '';
-    const c = Number(context) || 8192;
-    if (c < 2048 || c > 131072) throw new Error('גודל ההקשר צריך להיות בין 2048 ל-131072');
-    changes.LOCAL_CONTEXT = String(c);
+    const c = Number(context) || 0; // 0 = automatic, by the memory of this computer
+    if (c && (c < 2048 || c > 131072)) throw new Error('גודל ההקשר צריך להיות בין 2048 ל-131072');
+    changes.LOCAL_CONTEXT = c ? String(c) : '';
   } else if (engine === 'cloud') {
     const env = readEnv();
     const first = readCloud(env)[0];
@@ -113,8 +114,7 @@ function saveLocal({ engine, url, model, fast_model, gpu, context }) {
     Object.assign(changes, { LLM_BASE_URL: first.url, LLM_MODEL: first.model, LLM_API_KEY: env[`CLOUD_${first.n}_KEY`] || '', FAST_MODEL: '' });
   } else {
     const preset = AI_PRESETS.find((p) => p.id === engine);
-    const u = String(url || preset?.url || '').trim();
-    if (!/^https?:\/\/[^\s]+$/i.test(u)) throw new Error('כתובת השירות לא תקינה');
+    const u = normalizeBaseUrl(url || preset?.url || ''); // "http://127.0.0.1:1234" -> ".../v1"
     const m = String(model || '').trim();
     if (!m) throw new Error('חסר שם מודל');
     Object.assign(changes, { LLM_BASE_URL: u, LM_STUDIO_URL: u, LLM_MODEL: m, LLM_API_KEY: '', FAST_MODEL: String(fast_model || '').trim() });
@@ -152,6 +152,21 @@ function saveAgents({ jobs }) {
   updateEnv({ AGENT_JOBS: ok.join(',') || 'none' });
 }
 
+/** Models of the optional roles (roles.js checked them): { ROLE_TASKS: '', ... }; empty = automatic. */
+function saveRoles(changes) {
+  for (const k of Object.keys(changes)) if (!/^ROLE_[A-Z]+$/.test(k)) throw new Error('תפקיד לא מוכר');
+  updateEnv(changes);
+}
+/** May pictures / voice messages be processed at all? Off until the user turns it on. */
+function saveMedia({ images, voice }) {
+  const changes = {};
+  if (typeof images === 'boolean') changes.MEDIA_IMAGES = images ? '1' : '0';
+  if (typeof voice === 'boolean') changes.MEDIA_VOICE = voice ? '1' : '0';
+  if (!Object.keys(changes).length) throw new Error('אין מה לשמור');
+  updateEnv(changes);
+  return changes;
+}
+
 function savePrivacy({ mode }) {
   if (!PRIVACY_MODES.includes(mode)) throw new Error('מצב פרטיות לא מוכר');
   updateEnv({ PRIVACY_MODE: mode });
@@ -181,4 +196,4 @@ function saveTelegramToken(token) {
   updateEnv({ TELEGRAM_BOT_TOKEN: t });
 }
 
-module.exports = { readEnv, updateEnv, publicSettings, saveAi, saveTelegramToken, saveLocal, saveCloud, saveAgents, savePrivacy, saveGeneral, agentJobs, AI_PRESETS, AGENT_JOBS, ENV_FILE };
+module.exports = { readEnv, updateEnv, publicSettings, saveAi, saveTelegramToken, saveLocal, saveCloud, saveAgents, saveRoles, saveMedia, savePrivacy, saveGeneral, agentJobs, AI_PRESETS, AGENT_JOBS, ENV_FILE };

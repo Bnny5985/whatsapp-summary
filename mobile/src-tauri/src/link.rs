@@ -95,7 +95,7 @@ pub struct Link {
     wake: Notify,
     /// A request made a new connection while the background task was waiting to retry.
     fresh: Notify,
-    stop: Notify,
+    stop: watch::Sender<bool>,
 }
 
 impl Link {
@@ -107,7 +107,7 @@ impl Link {
             state: watch::channel(State::Connecting).0,
             wake: Notify::new(),
             fresh: Notify::new(),
-            stop: Notify::new(),
+            stop: watch::channel(false).0,
         });
         tokio::spawn(link.clone().keep_connected());
         Ok(link)
@@ -117,22 +117,46 @@ impl Link {
         *self.state.borrow()
     }
 
-    /// The live connection, connecting first when needed.
+    /// Returns once the link was shut down.
+    async fn stopped(&self) {
+        let _ = self.stop.subscribe().wait_for(|s| *s).await;
+    }
+
+    /// The live connection for a request, connecting first when needed.
     pub async fn connection(&self) -> Result<Connection> {
+        // Only the background task asks a computer that revoked us again; a request would just hide that state.
+        if self.state() == State::Revoked {
+            bail!("revoked");
+        }
+        let (conn, new) = self.connect().await?;
+        if new {
+            self.fresh.notify_one(); // let the background task follow this connection
+        }
+        Ok(conn)
+    }
+
+    /// The live connection, and whether it was made just now.
+    async fn connect(&self) -> Result<(Connection, bool)> {
         let mut slot = self.conn.lock().await;
+        if *self.stop.borrow() {
+            bail!("shut down");
+        }
         if let Some(c) = slot.as_ref() {
             if c.close_reason().is_none() {
-                return Ok(c.clone());
+                return Ok((c.clone(), false));
             }
         }
         *slot = None;
         self.state.send_replace(State::Connecting);
-        match tokio::time::timeout(CONNECT_TIMEOUT, self.endpoint.connect(self.addr.clone(), HTTP_ALPN)).await {
+        let attempt = tokio::select! {
+            r = tokio::time::timeout(CONNECT_TIMEOUT, self.endpoint.connect(self.addr.clone(), HTTP_ALPN)) => r,
+            _ = self.stopped() => bail!("shut down"),
+        };
+        match attempt {
             Ok(Ok(c)) => {
                 *slot = Some(c.clone());
                 self.state.send_replace(State::Connected);
-                self.fresh.notify_one(); // let the background task follow this connection
-                Ok(c)
+                Ok((c, true))
             }
             Ok(Err(e)) => {
                 self.state.send_replace(State::Offline);
@@ -149,14 +173,14 @@ impl Link {
     async fn keep_connected(self: Arc<Self>) {
         let mut pause = Duration::from_secs(1);
         loop {
-            let conn = match self.connection().await {
-                Ok(c) => c,
+            let conn = match self.connect().await {
+                Ok((c, _)) => c,
                 Err(_) => {
                     tokio::select! {
                         _ = tokio::time::sleep(pause) => {}
                         _ = self.wake.notified() => {}
                         _ = self.fresh.notified() => {}
-                        _ = self.stop.notified() => return,
+                        _ = self.stopped() => return,
                     }
                     pause = (pause * 2).min(Duration::from_secs(30));
                     continue;
@@ -165,7 +189,7 @@ impl Link {
             pause = Duration::from_secs(1);
             let err = tokio::select! {
                 e = conn.closed() => e,
-                _ = self.stop.notified() => return,
+                _ = self.stopped() => return,
             };
             if is_revoked(&err) {
                 self.state.send_replace(State::Revoked);
@@ -173,7 +197,8 @@ impl Link {
                 tokio::select! {
                     _ = tokio::time::sleep(Duration::from_secs(60)) => {}
                     _ = self.wake.notified() => {}
-                    _ = self.stop.notified() => return,
+                    _ = self.fresh.notified() => {} // a request that raced with the revocation
+                    _ = self.stopped() => return,
                 }
             } else {
                 self.state.send_replace(State::Offline);
@@ -211,8 +236,7 @@ impl Link {
     }
 
     pub async fn shutdown(&self) {
-        self.stop.notify_waiters();
-        self.stop.notify_one();
+        self.stop.send_replace(true); // also ends a connection attempt, so the lock below is free at once
         if let Some(c) = self.conn.lock().await.take() {
             c.close(0u32.into(), b"unpaired");
         }

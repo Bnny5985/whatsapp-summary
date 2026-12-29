@@ -1,0 +1,12 @@
+# WhatsApp Summary
+
+> Local-first, read-only WhatsApp summarization and explicit task extraction with Hebrew RTL interface and separate opt-in group/contact memory.
+
+- Project: https://github.com/Bnny5985/whatsapp-summary
+- Documentation: README.md
+- Contributing: CONTRIBUTING.md
+- Security and limitations: SECURITY.md
+- Beta 8 notes: docs/release-notes/v0.3.0-beta.8.md
+- Releases: https://github.com/Bnny5985/whatsapp-summary/releases
+
+The desktop candidate uses Electron, Node.js, SQLite, Baileys and a Rust phone bridge. It supports local model discovery and optional explicitly configured cloud providers. No WhatsApp sending. Scope memory to an opted-in conversation; show source provenance. Data and backups are not app-encrypted. Beta 8 Windows build is unsigned, Android and macOS acceptance still pending. Screenshots use invented data. The project is not affiliated with WhatsApp/Meta. Project-owned source is GPL-3.0-only. Dependencies retain their own licences; see LICENSE and THIRD-PARTY-NOTICES.md. Never publish real messages, keys, identifiers or private databases.

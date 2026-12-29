@@ -1,263 +1,68 @@
+# WhatsApp Summary — local-first, read-only WhatsApp assistant
+
+**Beta 8 source candidate · Hebrew / RTL · Windows desktop · local AI**
+
+Summarize selected WhatsApp conversations on your own computer, organize explicit tasks and events, and keep an opt-in, source-backed memory separately for groups and contacts. The app uses local models by default; cloud providers are optional and require configuration. It does not send messages or automatically mark them as read. This project is independent of WhatsApp and Meta.
+
+**Status:** the Windows Beta 8 candidate was built locally (unsigned); 321 automated tests passed, one Windows-only stand-in test skipped. The browser-rendered desktop and mobile responsive UI below was checked with invented data, not an actual WhatsApp account. Android companion 0.3.1 is a separate existing release; compatibility with Beta 8 still needs a paired-device test. macOS Beta 8 is not yet verified. See [releases](../../releases) for available downloads, [contribution guide](CONTRIBUTING.md), [security and privacy](SECURITY.md), and [release notes](docs/release-notes/v0.3.0-beta.8.md). Do not treat this beta as a production-ready encrypted archive.
+
+## Screenshots — Beta 8 build, simulated data
+
+| Desktop dashboard | Group and contact memory |
+| --- | --- |
+| ![Desktop dashboard with fictional examples](docs/images/beta8/desktop-dashboard.png) | ![Separate group and contact knowledge](docs/images/beta8/desktop-memory.png) |
+
+<img src="docs/images/beta8/mobile-responsive.png" width="300" alt="Responsive dashboard in a 390-pixel browser viewport with fictional data (not an Android device screenshot)">
+
+## Development history
+
+This candidate uses the direct peer-to-peer phone bridge. The earlier experimental relay is preserved in prior Git history, not included in this candidate; existing releases are unchanged.
+
+## What contributors can help with
+
+- Improve Hebrew summaries and action extraction with synthetic tests and exact provenance.
+- Test local model selection on different GPUs/CPUs and memory limits.
+- Verify Android and macOS builds, accessibility, data migrations and backups.
+- Review scoped memory, deletion/retention, transport authentication and storage encryption.
+- Improve documentation, dependency audit and reproducible packaging.
+
+Please do not attach real messages, identifiers, QR codes, API keys or screenshots containing personal information when reporting an issue.
+
 <div dir="rtl">
 
-# סיכומי וואטסאפ
+## וואטסאפ סיכומים – עוזר מקומי בעברית
 
-תוכנה ל-Windows שקוראת את שיחות הוואטסאפ שלך (**קריאה בלבד**), שומרת אותן **רק במחשב שלך**, ומסכמת בשבילך את הקבוצות והשיחות שבחרת: מה החליטו, מה צריך לעשות, אילו אירועים קובעים, ומה בן/בת הזוג ביקש/ה ממך. אפשר לראות הכול גם בטלפון ולקבל סיכום יומי לטלגרם.
+יישום לא רשמי של וואטסאפ לקריאה בלבד: סיכומים, משימות, אירועים ושאלות פתוחות מתוך שיחות שבחרתם. הממשק בעברית, עם תמיכה במסך מחשב ובמסך צר. ניתן לבחור ללמוד עובדות על קבוצה או איש קשר, בנפרד, ולערוך או לשכוח עובדות שנשמרו.
 
-<p align="center"><img src="docs/images/app-dashboard.png" alt="המסך הראשי של התוכנה" width="860"></p>
+### התחלת עבודה
 
-> כל התמונות במדריך הזה הן **דוגמה עם שמות ומספרים בדויים**. התמונות של וואטסאפ וטלגרם הן איורים להמחשה, לא צילומי מסך של האפליקציות האמיתיות.
+1. בדקו ב[גרסאות](../../releases) איזו חבילה זמינה למערכת ההפעלה שלכם. בטא 8 עדיין מועמדת לשחרור; מתקין Windows מקומי נבנה אך אינו חתום. אין לעקוף אזהרת אבטחה.
+2. פתחו את האפליקציה, הפעילו את אשף ההגדרה ובחרו מנוע מקומי ומודל המתאים לחומרה. ההמלצות נותנות עדיפות למודלי DictaLM בעברית; אפשר לבחור חלופה תואמת. הורדות מודלים דורשות הסכמה.
+3. חברו את חשבון וואטסאפ שלכם באמצעות מסך הצימוד ובחרו את השיחות שברצונכם לסכם. האפליקציה אינה שולחת הודעות.
+4. בחרו סיכום קצר או מפורט, ועיינו במקור לפני ביצוע פעולה. אין להפוך דעה או אירוע שעבר למשימה פתוחה.
+5. במסך הזיכרון, הפעילו למידה רק לקבוצה או לאיש הקשר הרצויים. אפשר לאשר, לתקן, להסיר או להפסיק למידה. עובדות נשלפות רק להקשר המתאים.
+6. לחיבור הטלפון, השתמשו באפליקציית הליווי דרך מסך הצימוד במחשב. גרסת Android 0.3.1 היא שחרור נפרד קיים; התאימות לבטא 8 עדיין לא נבדקה על מכשיר מצומד אמיתי.
 
-## מה התוכנה עושה
+### פרטיות ומגבלות
 
-- **סיכום של קבוצות:** במקום לקרוא 200 הודעות בקבוצת ההורים, רואים 4 שורות: מה קורה, מה צריך לשלם, מתי האסיפה.
-- **משימות ואירועים:** התוכנה מזהה "צריך להביא…", "אסיפה ביום חמישי ב-19:00", ומציגה אותם במקום אחד.
-- **בן/בת הזוג:** כרטיס מיוחד שעוקב אחרי מה שביקשו ממך, רשימות קניות ושאלות שמחכות לתשובה.
-- **מעקבים:** תרופות לילד חולה (מה הרופא נתן ומתי המנה הבאה), האכלת תינוק, האכלת כלב, השקיית צמחים. עם תזכורות.
-- **שאלה חופשית:** "מתי הטיול השנתי?" והתוכנה מחפשת בשיחות ועונה.
-- **בטלפון ובטלגרם:** פותחים את התוכנה מהטלפון מכל מקום, ומקבלים סיכום יומי ותזכורות לטלגרם.
+- ברירת המחדל היא עיבוד מקומי. ספקי ענן הם אופציונליים ומחייבים הגדרה מפורשת.
+- מסדי הנתונים והגיבויים המקומיים אינם מוצפנים על ידי האפליקציה; גיבויים קודמים עשויים לשמור עובדות ששכחתם עד למחזור הגיבוי.
+- בטא 8: בדיקות מקור סינתטיות וממשק בדפדפן מבודד עברו. עדיין נדרשות בדיקות התקנה ושדרוג אמיתיות, תאימות עם Android, macOS ואיכות הסיכום במודלים שונים.
+- אין לצרף הודעות אמיתיות, מספרי טלפון, קודי QR או מידע אישי לדיווח ציבורי.
 
-**מה התוכנה לא עושה:** היא לא שולחת הודעות בוואטסאפ, לא מוחקת, ולא משנה כלום בטלפון. היא רק קוראת.
-
----
-
-## לפני שמתחילים
-
-- מחשב עם **Windows 10 או 11**.
-- **וואטסאפ בטלפון** (התוכנה מתחברת אליו כמו "וואטסאפ ווב").
-- כדי שהסיכומים יעבדו צריך "מוח" (מודל AI). יש שתי אפשרויות, ובשתיהן התוכנה מסבירה בדיוק מה ללחוץ:
-  - **מודל שרץ על המחשב שלך** (מומלץ, הכי פרטי): צריך כרטיס מסך טוב או הרבה זיכרון. התוכנה בודקת לבד אם המחשב מתאים.
-  - **שירות בענן** (למשל Google Gemini): עובד בכל מחשב, צריך "מפתח" חינמי מהאתר שלהם.
-
-## שלב 1: הורדה והתקנה
-
-1. נכנסים לדף **[Releases](../../releases/latest)** של הפרויקט.
-2. מורידים את הקובץ **`WhatsApp-Summary-Setup-…exe`**.
-3. לוחצים עליו פעמיים. ההתקנה לוקחת כמה שניות ולא צריך הרשאות מנהל.
-4. אם מופיע חלון כחול של Windows שאומר **"Windows protected your PC"**: לוחצים על **More info** (מידע נוסף) ואז על **Run anyway** (הפעל בכל זאת). זה קורה כי התוכנה חדשה ולא חתומה דיגיטלית, לא כי יש בה בעיה.
-5. בסוף ההתקנה התוכנה נפתחת לבד, ונוצר אייקון על שולחן העבודה.
-
-התוכנה **עולה לבד עם Windows** וממשיכה לעבוד ברקע גם כשסוגרים את החלון (יש לה אייקון קטן ליד השעון). כך היא לא מפספסת הודעות.
-
-## שלב 2: חיבור לוואטסאפ
-
-בפעם הראשונה התוכנה מבקשת את מספר הטלפון שלך ומציגה **קוד של 8 תווים**.
-
-<p align="center">
-  <img src="docs/images/link-1.png" alt="הזנת מספר טלפון" width="400">
-  <img src="docs/images/link-2.png" alt="הקוד שמופיע בתוכנה" width="400">
-</p>
-
-עכשיו בטלפון:
-
-1. פותחים את **וואטסאפ**.
-2. נכנסים ל**הגדרות** (באייפון: למטה מימין. באנדרואיד: שלוש הנקודות ⋮ למעלה) ← **מכשירים מקושרים** ← **קישור מכשיר**.
-3. בתחתית המסך שנפתח לוחצים על **"קישור באמצעות מספר טלפון במקום זאת"**.
-4. מקלידים את הקוד שמופיע במחשב.
-
-<p align="center"><img src="docs/images/wa-link.png" alt="איור: הזנת הקוד בטלפון" width="300"></p>
-
-אחרי כמה שניות התוכנה כותבת **"מחובר"** ומתחילה להוריד את היסטוריית השיחות. **השאירו את התוכנה פתוחה** עד שהמונה מפסיק לעלות: וואטסאפ שולח את ההיסטוריה פעם אחת בלבד.
-
-> כדי לנתק את התוכנה בכל רגע: בטלפון, **מכשירים מקושרים** ← לוחצים על המחשב ← **התנתקות**.
-
-## שלב 3: בוחרים אילו שיחות לסכם
-
-ברשימת **"כל השיחות"** (בתחתית המסך הראשי) מסמנים ✓ ליד הקבוצות והשיחות שרוצים לעקוב אחריהן. לכל שיחה אפשר לבחור מה לקרוא: טקסט, הקלטות, תמונות וקישורים.
-
-<p align="center"><img src="docs/images/wa-group.png" alt="איור: קבוצת הורים בוואטסאפ" width="300"></p>
-
-כך נראית אותה קבוצה בתוכנה, אחרי הסיכום:
-
-<p align="center"><img src="docs/images/app-chats.png" alt="סיכומי השיחות בתוכנה" width="860"></p>
-
-שיחות שלא סימנתם לא נמחקות מיד: הטקסט שלהן נשמר בארכיון במחשב ל-30 יום, כך שאם תסמנו שיחה מאוחר יותר, היא מתחילה עם היום האחרון שלה.
-
-## שלב 4: בוחרים את "המוח" (מודל AI)
-
-לוחצים על **⚙** (הגדרות) למעלה ← **מודלים מקומיים**.
-
-<p align="center"><img src="docs/images/settings-models.png" alt="הגדרות: מודלים מקומיים" width="820"></p>
-
-**האפשרות הפשוטה ביותר:** התוכנה סורקת את המחשב, ממליצה על המודלים שמתאימים לו, ויש כפתור אחד: **"הורד והתקן את המומלצים"**. היא מורידה הכול לבד, למקום הנכון, ובודקת שהקבצים תקינים. ההורדה גדולה (כמה GB), אז כדאי חיבור אינטרנט טוב. אפשר להמשיך לעבוד בזמן ההורדה.
-
-> בתמונה: מחשב חזק במיוחד. במחשב רגיל יוצעו מודלים קטנים יותר. אחרי ההורדה אפשר ללחוץ **"בדיקה בעברית"** כדי לראות שהמודל מבין עברית טוב.
-
-**אם המחשב חלש** (אין כרטיס מסך): משתמשים בשירות ענן. בהגדרות ← **ספקי AI בענן** ← בוחרים ספק (למשל Google Gemini), מדביקים את המפתח, לוחצים **בדוק** ואז **שמור**. ליד כל ספק כתוב איפה מקבלים מפתח.
-
-<p align="center"><img src="docs/images/settings-cloud.png" alt="הגדרות: ספקי AI בענן" width="820"></p>
-
-## שלב 5: בן/בת הזוג
-
-הגדרות ← **בן/בת זוג**. בוחרים את לשון הפנייה (**בן זוג** או **בת זוג**), מקלידים כמה אותיות מהשם כפי שהוא שמור אצלך בוואטסאפ, ובוחרים מהרשימה.
-
-<p align="center"><img src="docs/images/settings-partner.png" alt="הגדרות: בחירת בן/בת הזוג" width="820"></p>
-
-מעכשיו בראש המסך מופיע כרטיס שאומר מה ביקשו ממך, אילו משימות פתוחות, ואם מחכים לתשובה ממך.
-
-## שלב 6: מעקבים (תרופות, האכלה, צמחים)
-
-הגדרות ← **מעקבים** ← בוחרים סוג: **תרופות**, **האכלת תינוק**, **חיית מחמד**, **צמחים** או **תזכורת קבועה**. אפשר להוסיף כמה מעקבים שרוצים.
-
-- **תרופות לילד חולה:** מכניסים כל מה שהרופא נתן: שם התרופה, המינון, כל כמה שעות (או בשעות קבועות), ממתי וכמה ימים. התוכנה מראה מתי המנה הבאה ובאיזה יום של הטיפול אתם.
-- **האכלת תינוק:** אפשר לרשום כמות ומי האכיל. אם בבית כותבים את הארוחות בקבוצת וואטסאפ ("אכל 120 ב-14:30"), מחברים את הקבוצה והרישום נעשה לבד.
-
-<p align="center"><img src="docs/images/settings-care.png" alt="הגדרות: עריכת מעקב תרופות" width="820"></p>
-
-במסך הראשי כל מעקב הוא כרטיס עם הזמן הבא וכפתור **"✓ ניתן"** (או "הואכל" / "הושקה"). לחיצה רושמת את השעה עכשיו. ב-**⋯** אפשר לרשום שעה אחרת, כמות ומי.
-
-<p align="center"><img src="docs/images/app-care.png" alt="כרטיסי המעקבים במסך הראשי" width="860"></p>
-
-כמה דברים חשובים:
-- אם שני ההורים לחצו על אותה מנה, היא **נרשמת פעם אחת** בלבד.
-- אם הגיע זמן ולא נרשם כלום, כתוב **"אין רישום"**, לא "לא ניתן". אולי נתתם ופשוט לא סימנתם.
-- כשמגיע זמן של מנה, נשלחת תזכורת לטלגרם (אם חיברתם, בשלב הבא).
-
-## שלב 7: טלגרם (לא חובה)
-
-לקבלת **סיכום יומי** (בשעה 20:00, אפשר לשנות) ו**תזכורות** לטלפון. יוצרים "בוט" אישי בטלגרם. זה לוקח שתי דקות:
-
-1. בטלגרם מחפשים **@BotFather** (עם וי כחול) ופותחים איתו שיחה.
-2. שולחים לו **`/newbot`**.
-3. הוא מבקש שם: כותבים כל שם, למשל "הסיכומים שלי".
-4. הוא מבקש שם משתמש באנגלית שמסתיים ב-**bot**, למשל `my_summaries_4821_bot`.
-5. הוא שולח שורה ארוכה שנקראת **token** (טוקן). מעתיקים אותה.
-
-<p align="center"><img src="docs/images/tg-botfather.png" alt="איור: יצירת בוט עם BotFather" width="300"></p>
-
-6. בתוכנה: הגדרות ← **טלגרם** ← מדביקים את הטוקן ולוחצים **שמור**.
-7. מופיע קוד, למשל `/start 482913`. פותחים בטלגרם את הבוט שיצרתם ושולחים לו את הקוד. **רק מי ששולח את הקוד** מקבל את הסיכומים, כך שאף אחד אחר לא יכול להשתמש בבוט שלך.
-
-<p align="center">
-  <img src="docs/images/settings-telegram.png" alt="הגדרות: טלגרם" width="560">
-  <img src="docs/images/tg-bot.png" alt="איור: הבוט שולח סיכום ותזכורת" width="280">
-</p>
-
-## שלב 8: לראות את התוכנה בטלפון
-
-אפשר לפתוח את התוכנה מהטלפון (אנדרואיד או אייפון), **גם מחוץ לבית**. אפליקציית הטלפון מתחברת **ישירות** למחשב שלך, בחיבור **מוצפן מקצה לקצה**. אין חשבון, ולא צריך להתקין שום דבר נוסף במחשב. רק טלפון שצימדת בסריקת קוד יכול להיכנס, והתוכנה לא נחשפת לאינטרנט.
-
-> **שימו לב:** אפליקציית הטלפון עדיין לא נמצאת ב-Google Play או ב-App Store.
-> - **אנדרואיד:** קובץ התקנה (`WhatsApp-Summary-….apk`) נמצא ב[גרסת הבטא](../../releases/tag/v0.3.0-beta.1). ההוראות למטה.
-> - **אייפון:** עוד לא זמין (צריך חשבון מפתחים של אפל). בינתיים אפשר להשתמש ב-Tailscale (למטה).
->
-> עוזרים לנו לבדוק? יש [רשימת בדיקה קצרה](docs/TESTING-phone.md).
-
-**במחשב:** הגדרות ← **גישה מהטלפון**.
-
-1. לוחצים **"📱 הפעל גישה מהאפליקציה"** (פעם אחת בלבד).
-2. לוחצים **"➕ צמד טלפון חדש"**. מופיע קוד QR. הוא בתוקף **2 דקות** ומתאים לטלפון **אחד** בלבד.
-
-<p align="center"><img src="docs/images/settings-phone-pair.png" alt="הגדרות: צימוד טלפון חדש עם קוד QR" width="820"></p>
-
-**בטלפון (אנדרואיד):**
-
-1. בטלפון, פותחים את [דף הגרסה](../../releases/tag/v0.3.0-beta.1) ומורידים את הקובץ שנגמר ב-**`.apk`**.
-2. פותחים את הקובץ שירד. אם הטלפון שואל: מאשרים **התקנה ממקור זה** (הגדרה חד-פעמית לדפדפן), ואם מופיעה אזהרה של Google Play Protect: **התקן בכל זאת**. האפליקציה לא מהחנות, ולכן האזהרה.
-3. פותחים את האפליקציה **סיכומי וואטסאפ** ולוחצים **"📷 סרוק קוד QR מהמחשב"**.
-4. מאשרים גישה למצלמה, ומכוונים אותה לקוד שעל המסך של המחשב.
-5. זהו. האפליקציה נפתחת ישר לתוכנה, ובכל פעם הבאה היא תיפתח ישר לשם.
-
-<p align="center">
-  <img src="docs/images/phone-pair.png" alt="האפליקציה בטלפון: מסך הצימוד" width="260">
-  <img src="docs/images/phone-app.png" alt="התוכנה בטלפון" width="260">
-</p>
-
-כל הטלפונים שצימדת מופיעים במחשב, באותו מסך. לידם רואים אם הם מחוברים עכשיו, ויש כפתור **"בטל"** שמנתק טלפון מיד (למשל אם הטלפון אבד).
-
-<p align="center"><img src="docs/images/settings-phone.png" alt="הגדרות: הטלפונים המצומדים" width="820"></p>
-
-**כשהמחשב לא זמין** (כבוי, במצב שינה, או בלי אינטרנט), האפליקציה מציגה הודעה ומנסה להתחבר שוב לבד. יש בה כפתור **"נסה שוב"**, וכפתור **"החלף מחשב / נתק חיבור"** כדי לצמד את הטלפון למחשב אחר.
-
-<p align="center"><img src="docs/images/phone-offline.png" alt="האפליקציה כשהמחשב לא זמין" width="260"></p>
-
-**אם זה לא עובד:**
-- המחשב צריך להיות **דלוק** והתוכנה פועלת (היא עולה לבד עם Windows). מחשב במצב שינה לא עונה.
-- במחשב, במסך "גישה מהטלפון", צריך לראות **🟢 פועל ומוכן לחיבור מכל מקום**. אם כתוב משהו אחר, לוחצים **"בדוק שוב"**.
-- אם כתוב "הקוד פג" או "הקוד כבר לא בתוקף": לוחצים שוב **"צמד טלפון חדש"** וסורקים את הקוד החדש.
-- אם האפליקציה כותבת שהמחשב ביטל את הגישה: מצמדים מחדש מהמחשב.
-
-### דרך נוספת: דרך שרת ממסר (בפיתוח)
-
-יש רשתות (למשל חלק מרשתות הסלולר) שחוסמות חיבור ישיר בין הטלפון למחשב. בשבילן יש דרך שעוברת דרך **שרת ממסר** קטן בחשבון Cloudflare שלכם (בחינם). החיבור **מוצפן מקצה לקצה**: השרת מעביר רק מידע מוצפן ולא יכול לקרוא אותו. במסך "גישה מהטלפון" פותחים את **"דרך נוספת: דרך שרת ממסר"**, מגדירים פעם אחת את כתובת השרת (ההסבר בתיקייה [relay](relay/README.md)), ולוחצים **"חבר טלפון דרך הממסר"**. כשטלפון סורק את הקוד, מאשרים אותו במחשב. **אפליקציה שמתחברת בדרך הזו עוד לא יצאה.**
-
-### דרך נוספת: Tailscale (בלי אפליקציה)
-
-מי שכבר משתמש ב-**Tailscale** (אפליקציה חינמית שיוצרת "רשת פרטית" בין המכשירים שלך) יכול להמשיך לפתוח את התוכנה בדפדפן של הטלפון. במסך "גישה מהטלפון" פותחים את **"דרך נוספת: Tailscale"**, והמסך מראה בכל רגע מה כבר עשית ומה השלב הבא.
-
-**במחשב:**
-
-1. לוחצים על **"הורדת Tailscale"**, מורידים את הגרסה ל-Windows ומתקינים כמו כל תוכנה.
-2. בסוף ההתקנה נפתח דף התחברות. מתחברים עם **חשבון Google** (או Microsoft / Apple). זה בחינם. **זכרו באיזה חשבון התחברתם.**
-3. חוזרים לתוכנה ולוחצים **"בדוק שוב"**, ואז **"📱 הפעל גישה מהטלפון"**.
-4. **רק בפעם הראשונה:** ייתכן שיופיע כפתור **"פתח את דף האישור"**. לוחצים עליו, בדף שנפתח לוחצים **Enable**, וחוזרים ללחוץ שוב "הפעל".
-5. מופיעה כתובת שמתחילה ב-`https://` ונגמרת ב-`.ts.net`. זו הכתובת של התוכנה שלך. אפשר ללחוץ **"שלח לי בטלגרם"** כדי לקבל אותה בטלפון בלי להקליד.
-
-**בטלפון:**
-
-1. מתקינים את האפליקציה **Tailscale** (מ-Google Play באנדרואיד, או מה-App Store באייפון).
-2. פותחים אותה ומתחברים **עם אותו חשבון בדיוק** שהתחברתם איתו במחשב, ומאשרים את בקשת ה-VPN.
-3. פותחים את **Chrome** (באנדרואיד) או **Safari** (באייפון) ונכנסים לכתובת שקיבלתם.
-4. כדי שיהיה אייקון כמו אפליקציה רגילה: בתפריט הדפדפן בוחרים **הוספה למסך הבית**.
-
-## פרטיות ובטיחות
-
-- **ההודעות נשמרות רק במחשב שלך.** אין שרת של התוכנה ואין חשבון. שום דבר לא נשלח למפתחים.
-- **קריאה בלבד:** הקוד שמתחבר לוואטסאפ חסום משליחת הודעות, וזה נבדק בבדיקות אוטומטיות.
-- **מצב פרטיות** (הגדרות ← פרטיות):
-  - **מקומי בלבד:** שום טקסט לא יוצא מהמחשב.
-  - **משולב:** סיכומים כבדים יכולים לעבור לספק ענן, רק לפי ההרשאות שנתתם.
-  - **ידני:** ענן רק כשאתם מבקשים עכשיו (שאלה או סיכום מלא). כל השאר נשאר במחשב.
-- לכל שיחה אפשר לסמן **"מקומי בלבד"**, ושיחות פרטיות נשלחות רק לספק שסימנתם אצלו שמותר.
-- **הגישה מהטלפון** פתוחה רק לטלפונים שצימדת בסריקת קוד (או, דרך Tailscale, רק לחשבון שלך; או דרך שרת ממסר, רק לטלפונים שאישרת במחשב), בחיבור מוצפן מקצה לקצה. התוכנה לא פתוחה לאינטרנט.
-- **מהטלפון אי אפשר לשנות הגדרות רגישות:** מפתחות AI, בוט הטלגרם, קישור הוואטסאפ, הגישה מהטלפון עצמה ומחיקת נתונים. את אלה משנים רק במחשב.
-- **מפתחות ה-API** נשמרים רק במחשב, ונשלחים רק לכתובת שהם נשמרו בשבילה.
-- **גיבוי אוטומטי** של קובץ הנתונים פעם ביום (נשמרים 7 אחרונים).
-
-<p align="center"><img src="docs/images/settings-privacy.png" alt="הגדרות: פרטיות" width="820"></p>
-
-## התאמה אישית
-
-- **מראה:** כהה / בהיר / לפי Windows, צבע הדגשה, גודל טקסט, וכיבוי אפקטים (למחשבים חלשים).
-- **מסך ראשי:** בוחרים אילו חלקים יופיעו, באיזה סדר, ומה יופיע רק כשיש בו משהו חדש.
-
-<p align="center">
-  <img src="docs/images/settings-look.png" alt="הגדרות: מראה" width="420">
-  <img src="docs/images/settings-home.png" alt="הגדרות: מסך ראשי" width="420">
-</p>
-
-## כשמשהו לא עובד
-
-הגדרות ← **מצב מערכת**. המסך מראה מה עובד ומה לא, ולכל בעיה יש כפתור שמתקן אותה או לוקח למקום הנכון.
-
-<p align="center"><img src="docs/images/settings-system.png" alt="מצב מערכת" width="820"></p>
-
-**שאלות נפוצות**
-
-- **"וואטסאפ לא מחובר":** במצב מערכת לוחצים "קישור מחדש" וחוזרים על שלב 2.
-- **אין סיכומים:** בדקו בהגדרות ← מודלים מקומיים שיש מודל פעיל, או שהוגדר ספק ענן.
-- **התוכנה לא עלתה אחרי הפעלה מחדש של המחשב:** לחיצה ימנית על האייקון ליד השעון ← לוודא ש"הפעל עם Windows" מסומן.
-- **איפה הנתונים?** הגדרות ← מצב מערכת ← "פתח את תיקיית הנתונים".
-- **Windows שואל אם לאפשר ל-`p2p-bridge` גישה לרשת:** זה רכיב החיבור לטלפון. מאשרים ל**רשתות פרטיות**. אם לא מאשרים, הטלפון עדיין מתחבר, אבל דרך שרת מתווך מוצפן, ולכן לפעמים לאט יותר.
-- **הטלפון לא מתחבר:** הגדרות ← גישה מהטלפון. צריך לראות שם **🟢 פועל ומוכן לחיבור מכל מקום** ואת הטלפון ברשימה. אם הוא לא ברשימה, מצמדים אותו שוב.
-
-## הסרה
-
-הגדרות של Windows ← **אפליקציות** ← **WhatsApp Summary** ← הסרה. כדי למחוק גם את הנתונים, מוחקים את התיקייה `%APPDATA%\WhatsApp Summary`. ובטלפון: וואטסאפ ← מכשירים מקושרים ← מנתקים את המחשב. אם התקנתם את אפליקציית הטלפון, מוחקים אותה כמו כל אפליקציה.
+הצעות ושיפורים מתקבלים ב־[Issues](../../issues) וב־[Pull Requests](../../pulls). ראו את [הנחיות התרומה](CONTRIBUTING.md), [הפרטיות והאבטחה](SECURITY.md) ואת [השינויים בבטא 8](docs/release-notes/v0.3.0-beta.8.md).
 
 </div>
 
----
-
 ## Technical notes (English)
 
-A Windows desktop app (Electron shell + Node engine) that reads WhatsApp through a **read-only** layer on
+A desktop app for Windows and macOS (Electron shell + Node engine) that reads WhatsApp through a **read-only** layer on
 [Baileys](https://github.com/WhiskeySockets/Baileys), keeps everything in local SQLite files, and summarizes the chats
 the user marks with a local model (built-in llama.cpp, LM Studio, Ollama) or an OpenAI-compatible cloud API.
 
 ### Build from source
 
-Requires Node.js 20 or newer on Windows, and [Rust](https://rustup.rs) (stable) for the phone bridge.
+Requires Node.js 22 or newer on Windows or macOS, and [Rust](https://rustup.rs) (stable) for the phone bridge.
 
 ```bash
 npm install
@@ -275,11 +80,29 @@ npm run build:p2p
 cd app && npm install && npm run dist
 ```
 
-`npm run dist` collects the engine into `build/engine` (`scripts/build-engine.js`), including `p2p-bridge.exe`, and builds
-the installer into `dist/`. Instead of building the bridge yourself you can download it from the `p2p-bridge` GitHub
+`npm run dist` (Windows) collects the engine into `build/engine` (`scripts/build-engine.js`), including `p2p-bridge.exe`, and builds
+the installer into `dist/`. On a Mac run `npm run dist:mac` instead: same engine folder with the `p2p-bridge` binary, and
+`dist/WhatsApp-Summary-<version>-mac-<arch>.dmg` for the Mac's own processor (`arm64` on Apple Silicon, `x64` on Intel).
+Native parts (sqlite3, the bridge) are built for the machine you build on, so each architecture is built on its own Mac;
+the release workflow does that on `macos-latest` (arm64) and `macos-15-intel` (x64). Instead of building the bridge yourself you can download it from the `p2p-bridge` GitHub
 Actions run and point `P2P_BRIDGE_EXE` at it. The phone app has its own guide: [`mobile/README.md`](mobile/README.md).
 
+### macOS specifics
+
+- The dmg is **not signed with an Apple Developer ID and not notarized** (ad-hoc signature only; that needs a paid Apple
+  Developer account). Gatekeeper therefore asks for confirmation on first launch (right-click > Open, or System Settings >
+  Privacy & Security > Open Anyway on macOS 15+). It is not distributed through the Mac App Store.
+- Data lives in `~/Library/Application Support/WhatsApp Summary/data` (Electron `userData`). The window hides on close, the
+  Dock icon and the menu-bar icon bring it back, and quitting (menu bar > Quit or Cmd+Q) stops the engine.
+- Autostart is a macOS login item (`app.setLoginItemSettings`); a launch at login starts hidden (menu-bar icon only).
+- Built-in local AI downloads llama.cpp's `llama-<build>-bin-macos-<arch>.tar.gz` from its GitHub releases (checked against
+  the SHA-256 GitHub publishes). On Apple Silicon it runs on the GPU through Metal and treats about 2/3 of the RAM
+  (3/4 above 36 GB) as graphics memory when it recommends models; the "CPU only" choice runs the same build with `-ngl 0`.
+
 ### Tests
+
+Install the packages of the root and of `wa/` first (see above): the engine's tests load the WhatsApp layer. They use
+invented data in temporary folders, and need no WhatsApp account, model or network.
 
 ```bash
 npm test
@@ -307,19 +130,21 @@ The phone-app tests drive the real bridge, so build it first (`cargo build` in `
 
 | Path | What |
 |---|---|
-| `app/` | Electron shell: window, tray, autostart, engine supervisor |
+| `app/` | Electron shell: window, tray / menu-bar icon, autostart (login item on macOS), engine supervisor |
 | `index.js` | the engine: message handling, summaries, partner card, care trackers, reminders, backups |
 | `web.js`, `ui.html`, `public/` | local dashboard server (127.0.0.1 only) and its UI, settings window and tracker cards |
 | `db.js` | SQLite storage (work database) |
 | `wa/` | read-only WhatsApp layer on Baileys (pinned version) and the 30-day archive |
 | `localai.js` | built-in local AI: hardware scan, live model catalog from Hugging Face, verified downloads, llama.cpp servers |
-| `providers.js`, `router.js` | cloud providers with privacy rules; small "agent" model for simple jobs |
+| `modelscan.js`, `localmodels.js`, `models-curated.js` | finds models already on the computer; the pinned list of suggested ones |
+| `providers.js`, `router.js`, `roles.js` | cloud providers with privacy rules; small "agent" model for simple jobs; optional model per job |
+| `summarize.js`, `synthesis.js`, `textfacts.js`, `llmtext.js` | summaries, and the word rules that check a model's answer against the messages |
+| `knowledge.js`, `chattype.js` | opt-in memory of groups and contacts (`knowledge.db`); group or person, decided by the WhatsApp ID |
+| `backups.js` | daily local copies of the work database and the memory |
 | `care.js`, `feeding.js` | trackers (medicines, feeding, pets, plants) and the meal-message parser |
 | `p2p.js` | phone access through the built-in bridge: starts and supervises `p2p-bridge`, pairing, devices |
 | `p2p-bridge/` | Rust + [Iroh](https://iroh.computer): QUIC/TLS 1.3 tunnel from paired phones to the dashboard ([details](p2p-bridge/README.md)) |
 | `mobile/` | phone app (Tauri v2, Android + iOS): QR pairing, local proxy, the dashboard in a WebView ([details](mobile/README.md)) |
-| `mobile/*.js` | the other link, through a relay (engine side): Noise IK (`noise.js`), frames, paired devices and QR pairing (`devices.js`), relay client and web bridge (`link.js`), a reference phone client used by the tests |
-| `relay/` | the relay for that link: a Cloudflare Worker + Durable Object (`worker.mjs`), shared room rules (`room.js`), a Node dev relay for tests |
 | `remote.js` | the other way: phone access through `tailscale serve` (only the owner's Tailscale login is let in) |
 | `scripts/build-engine.js` | collects what the installed app needs into `build/engine` |
 
@@ -342,13 +167,16 @@ The phone-app tests drive the real bridge, so build it first (`cargo build` in `
   reach that address too, the app's proxy requires its exact `Host` and a per-launch HttpOnly cookie that only the
   WebView receives, and strips that cookie before anything leaves the phone. Only the bundled pairing screen can call
   the app's own commands; the dashboard page cannot.
-- The relay link (in development) is end-to-end encrypted (`Noise_IK_25519_ChaChaPoly_SHA256`, keys pinned by a QR code that is
-  valid 5 minutes, single use, and needs approval on the PC). The relay only forwards ciphertext. The PC slot of a
-  room needs the PC's secret (the room id is derived from it), and the relay address must be `wss://`. Inside the
-  tunnel, phone requests are replayed into the dashboard with a per-process token; they are never "this computer".
 - Secrets (API keys, Telegram token, WhatsApp login keys, the bridge's and the phone's Iroh keys) live in per-user data
   folders, never in the repository.
 - Privacy mode `local` blocks every request to a non-local model, including the main model and cloud transcription.
+- The databases and their backups are **not encrypted by the app**. See [SECURITY.md](SECURITY.md).
+
+### Contributing and licence
+
+See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md).
+
+The project-owned source is licensed under [GPL-3.0-only](LICENSE). Third-party components retain their original licences, including GPL-3.0 libsignal, MIT Baileys, and the SIL Open Font License for Rubik. See [third-party notices](THIRD-PARTY-NOTICES.md). The Beta 8 binary is not yet a public release; packaging notices, corresponding-source availability and dependency security are being reviewed. Automated release workflows still need an update; do not create a release tag from this review branch.
 
 ### Notes
 

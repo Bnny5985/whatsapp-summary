@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="900" viewBox="0 0 1440 900">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="0" y1="-270" x2="1324.8" y2="1170" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#245939"/>
+      <stop offset="0.41" stop-color="#246d49"/>
+      <stop offset="0.74" stop-color="#12452d"/>
+      <stop offset="1" stop-color="#09291d"/>
+    </linearGradient>
+    <radialGradient id="radial-gradient-1" cx="57.6" cy="-241.2" r="1166.4" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c6ed73" stop-opacity="0.76"/>
+      <stop offset="0.34" stop-color="#8cc849" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#32774a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="radial-gradient-2" cx="1411.2" cy="493.2" r="1123.2" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4ed7a0" stop-opacity="0.4"/>
+      <stop offset="0.45" stop-color="#197952" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#0e4332" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="linear-gradient-2" x1="0" y1="-270" x2="624.142" y2="916.581" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c9ed8e" stop-opacity="0.19"/>
+      <stop offset="0.45" stop-color="#84ce66" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#2eab79" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-3" x1="0" y1="-270" x2="754.878" y2="996.573" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d1f69a" stop-opacity="0.18"/>
+      <stop offset="0.4" stop-color="#5fc892" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#214b31" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-4" x1="0" y1="173.914" x2="400.2" y2="1170.115" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#d1f69a" stop-opacity="0.18"/>
+      <stop offset="0.4" stop-color="#5fc892" stop-opacity="0.09"/>
+      <stop offset="1" stop-color="#214b31" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <title>background.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect x="0" y="-270" width="1440" height="1440" fill="url(#linear-gradient-1)"/>
+    <rect x="0" y="-270" width="1440" height="1440" fill="url(#radial-gradient-1)"/>
+    <rect x="0" y="-270" width="1440" height="1440" fill="url(#radial-gradient-2)"/>
+    <path d="M0 -270 L1440 -270 L1440 -126 C936 -133.2 1036.8 255.6 655.2 313.2 C308.16 365.04 57.6 212.4 0 487.44 Z" fill="url(#linear-gradient-2)"/>
+    <path d="M0 25.2 C446.4 -160.56 779.04 -140.4 1012.32 -219.6 L1224 -270 L1440 -270 L1440 -126 C976.32 82.8 518.4 39.6 0 588.24 Z" fill="url(#linear-gradient-3)"/>
+    <path d="M0 752.4 C374.4 401.04 760.32 553.68 1009.44 363.6 C1224 187.92 1350.72 164.88 1440 176.4 L1440 1170 L0 1170 Z" fill="#092d20" opacity="0.35"/>
+    <path d="M0 752.4 C374.4 401.04 760.32 553.68 1009.44 363.6 C1224 187.92 1350.72 164.88 1440 176.4" fill="none" stroke="url(#linear-gradient-4)" stroke-width="3.6"/>
+    <path d="M0 821.52 C460.8 471.6 832.32 638.64 1065.6 439.92 C1281.6 255.6 1357.92 238.32 1440 259.92" fill="none" stroke="#a7df8c" stroke-opacity="0.08" stroke-width="2.16"/>
+  </g>
+</svg>

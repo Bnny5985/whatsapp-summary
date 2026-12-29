@@ -10,23 +10,36 @@
 // Every step here "fails open": if the small model is down, slow or answers nonsense, the
 // message/lines are passed on unfiltered - the filter can save time, never lose information.
 
-const FAST_MODEL = (process.env.FAST_MODEL || '').trim();
+const { reasoningTokens } = require('./budget');
+const { stripThinking } = require('./llmtext');
 // The built-in engine runs the agent model in its own server (localai.js); LM Studio serves both from one address.
-const FAST_BASE_URL = (process.env.FAST_BASE_URL || '').trim();
 const { agentJobs } = require('./appsettings');
-const JOBS = new Set(agentJobs());
 const FILTER_MIN_ROWS = Number(process.env.FILTER_MIN_ROWS || 60);   // filter only long conversations
 const BATCH = 40;
 const SLOW_MS = 25000;            // a gate slower than this is not worth it
 const PAUSE_MS = 30 * 60 * 1000;  // after repeated trouble: pause the small model for 30 minutes
 
-function createRouter({ openai: mainClient, log, logError }) {
-  const openai = FAST_BASE_URL ? new (require('openai'))({ baseURL: FAST_BASE_URL, apiKey: 'local', maxRetries: 1 }) : mainClient;
+// hold: () => release function, or null when the agent model is not in memory right now (built-in engine, localai.js).
+function createRouter({ openai: mainClient, log, logError, hold = () => () => {} }) {
+  let FAST_MODEL; let JOBS; let own; let openai; let noThink;
+  /** (Re)read the settings: at start, and when the local engine changes while running. */
+  function configure() {
+    FAST_MODEL = (process.env.FAST_MODEL || '').trim();
+    JOBS = new Set(agentJobs());
+    const url = (process.env.FAST_BASE_URL || '').trim();
+    own = Boolean(url);
+    openai = own ? new (require('openai'))({ baseURL: url, apiKey: 'local', maxRetries: 1 }) : mainClient;
+    noThink = /qwen-?3/i.test(FAST_MODEL); // Qwen3 "thinks" out loud unless told not to
+    failures = 0; pausedUntil = 0;
+  }
   let failures = 0;
   let pausedUntil = 0;
   const stats = { gates: 0, gated_out: 0, filtered_in: 0, filtered_out: 0, errors: 0 };
 
-  const enabled = () => Boolean(FAST_MODEL) && Date.now() > pausedUntil;
+  configure();
+
+  const inMemory = () => { const release = own ? hold() : () => {}; release?.(); return Boolean(release); };
+  const enabled = () => Boolean(FAST_MODEL) && Date.now() > pausedUntil && inMemory();
 
   function trouble(err) {
     stats.errors += 1;
@@ -38,18 +51,19 @@ function createRouter({ openai: mainClient, log, logError }) {
     }
   }
 
-  // Qwen3 "thinks" out loud unless told not to; strip any thinking that slips through.
-  const noThink = /qwen3/i.test(FAST_MODEL);
   async function ask(messages, maxTokens) {
     if (noThink) messages = messages.map((m) => (m.role === 'user' ? { ...m, content: `${m.content} /no_think` } : m));
     const started = Date.now();
+    const release = own ? hold() : () => {};
+    if (!release) throw new Error('not in memory');
+    // The main client adds the room for hidden thinking by itself (llmclient.js).
     const res = await Promise.race([
-      openai.chat.completions.create({ model: FAST_MODEL, temperature: 0, max_tokens: maxTokens, messages }),
+      openai.chat.completions.create({ model: FAST_MODEL, temperature: 0, max_tokens: maxTokens + (own ? reasoningTokens(FAST_MODEL) : 0), messages }),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), SLOW_MS)),
-    ]);
+    ]).finally(release);
     if (Date.now() - started > SLOW_MS * 0.8) trouble(new Error('slow'));
     else failures = 0;
-    return String(res.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
+    return stripThinking(res.choices?.[0]?.message?.content);
   }
 
   // Yes/no question about one message. true = "pass it on to the big model".
@@ -106,7 +120,7 @@ function createRouter({ openai: mainClient, log, logError }) {
 
   /** For other simple jobs (link gist, extraction): the agent's client + model when that job is given to the agent. */
   const forJob = (job) => (FAST_MODEL && enabled() && JOBS.has(job) ? { client: openai, model: FAST_MODEL } : null);
-  return { gate, filterRows, forJob, stats, jobs: [...JOBS], get model() { return FAST_MODEL || null; }, get active() { return enabled(); } };
+  return { gate, filterRows, forJob, stats, configure, get jobs() { return [...JOBS]; }, get model() { return FAST_MODEL || null; }, get active() { return enabled(); } };
 }
 
 module.exports = { createRouter };

@@ -11,14 +11,14 @@ import { createSource, packTicket, unpackTicket } from './source.js';
 import { rowToMessage } from './archive.js';
 import { ReadOnlyViolation } from './readonly.js';
 
-const STATE = { connecting: 'OPENING', open: 'CONNECTED', reconnecting: 'TIMEOUT', logged_out: 'UNPAIRED' };
+const STATE = { connecting: 'OPENING', linked: 'OPENING', open: 'CONNECTED', reconnecting: 'TIMEOUT', logged_out: 'UNPAIRED' };
 
 /** Baileys-normalised message -> the object shape the engine reads (see handleIncomingMessage in index.js). */
 // `bookLoaded`: we hold the phone's address book. Only then can we say "this number is NOT saved" (the engine listens to
 // unsaved numbers automatically); without it a missing name just means "we do not know".
 export function toEngineMessage(m, { names = new Map(), raw, bookLoaded = false } = {}) {
   const savedFlag = (c) => (c?.saved ? { isMyContact: true } : bookLoaded ? { isMyContact: false } : {});
-  const contact = names.get(m.chat_id);
+  const contact = m.is_group ? undefined : names.get(m.chat_id); // the address book has people only; a group's name comes with the chat list
   const senderContact = names.get(m.sender_id);
   const isMedia = m.has_media && m.type !== 'sticker';
   const chatName = contact?.name || null;
@@ -49,6 +49,7 @@ export function toEngineMessage(m, { names = new Map(), raw, bookLoaded = false 
  * @param {object} o
  * @param {string}   o.authDir
  * @param {function} [o.onQr]       called when this computer is not linked yet (pairing is needed)
+ * @param {function} [o.onLinkState] (state) every connection change, see onState in source.js
  * @param {function} [o.onHistory]  history delivered while linking: ({ messages, chats, contacts, isLatest })
  * @param {function} [o.log]
  * @param {object}   [o.source]     replace the real Baileys source (tests)
@@ -56,9 +57,10 @@ export function toEngineMessage(m, { names = new Map(), raw, bookLoaded = false 
  * @param {function} [o.isMarked]   async (chat_id) => true when the user marked that chat (kept for good in the work DB)
  * @param {function} [o.keepImages] async (chat_id) => true when the user turned on "keep images in the archive" for that chat
  * @param {Array}    [o.knownContacts] names learned in earlier runs: [{ id, name, saved }] (WhatsApp sends the address book only once)
+ * @param {function} [o.onIdentity] (lid, phone) two ids of one person, told once per run: a name typed for one is valid for both
  * @param {function} [o.onContacts] called with the names that are new or changed: [{ id, name, saved }] - store them
  */
-export function createCompat({ authDir, onQr, onHistory, log = () => {}, source: injected, createSourceFn = createSource, archive = null, isMarked = null, keepImages = null, knownContacts = [], onContacts = null }) {
+export function createCompat({ authDir, onQr, onLinkState, onHistory, log = () => {}, source: injected, createSourceFn = createSource, archive = null, isMarked = null, keepImages = null, knownContacts = [], onContacts = null, onIdentity = null }) {
   const listeners = { message: [], state: [], call: [] };
   const names = new Map(); // jid -> { name, saved }   saved = the name the user gave this contact on the phone
   let bookLoaded = false;
@@ -66,6 +68,9 @@ export function createCompat({ authDir, onQr, onHistory, log = () => {}, source:
   let state = 'OPENING';
   let needsLink = false;   // WhatsApp asked us to link (no valid login on this computer)
   let loggedOut = false;   // the phone removed this computer from its linked devices
+  let codeAsked = false;   // an 8-character code was requested: this login is tied to that number and gives no QR after a reconnect
+  let failure = null;      // why no QR code comes: { code, attempts, retryAt }. The number only: it is shown and logged
+  let relinking = null;
   let readyResolve;
   const ready = new Promise((r) => { readyResolve = r; });
 
@@ -80,11 +85,20 @@ export function createCompat({ authDir, onQr, onHistory, log = () => {}, source:
     emit('state', s);
     if (s === 'CONNECTED') readyResolve(client);
   };
+  const linked = new Map(); // lid -> phone id
+  const samePerson = (a, b) => {
+    const lid = [a, b].find((x) => String(x || '').endsWith('@lid'));
+    const phone = [a, b].find((x) => String(x || '').endsWith('@s.whatsapp.net'));
+    if (!lid || !phone || linked.get(lid) === phone) return;
+    linked.set(lid, phone);
+    if (onIdentity) Promise.resolve().then(() => onIdentity(lid, phone)).catch((e) => log(`saving an identity failed: ${e.message}`));
+  };
   const remember = (list = []) => {
     const changed = [];
     for (const c of list) {
+      samePerson(c.id, c.alt);
       for (const id of [c.id, c.alt]) {
-        if (!id || !c.name) continue;
+        if (!id || !c.name || id.endsWith('@g.us')) continue;
         const old = names.get(id);
         if (old?.saved && !c.saved) continue; // a name the user saved beats the name the person chose
         if (old && old.name === c.name && !!old.saved === !!c.saved) continue;
@@ -119,17 +133,30 @@ export function createCompat({ authDir, onQr, onHistory, log = () => {}, source:
 
   const handlers = {
     log,
-    onQr: (qr) => { needsLink = true; setState('UNPAIRED'); if (onQr) onQr(qr); },
-    onState: (s) => {
-      if (s === 'open') { needsLink = false; loggedOut = false; }
-      if (s === 'logged_out') { needsLink = true; loggedOut = true; }
+    onQr: (qr) => { needsLink = true; failure = null; setState('UNPAIRED'); if (onQr) onQr(qr); },
+    onState: (s, info = {}) => {
+      if (s === 'open' || s === 'linked') { needsLink = false; loggedOut = false; codeAsked = false; failure = null; }
+      if (s === 'logged_out') { needsLink = true; loggedOut = true; failure = null; }
+      if (s === 'reconnecting') {
+        if (info.unlinked) needsLink = true; // no login here, even if WhatsApp hung up before the first QR code
+        if (needsLink) {
+          const code = Number.isInteger(info.code) ? info.code : null;
+          const attempts = info.attempts || 1;
+          if (failure?.code !== code || attempts === 1 || attempts % 10 === 0) log(`WhatsApp connection closed before linking (code ${code ?? 'unknown'}, attempt ${attempts}).`);
+          failure = { code, attempts, retryAt: Date.now() + (info.retryInMs || 0) };
+        }
+      }
       setState(STATE[s] || 'OPENING');
+      if (onLinkState) onLinkState(s);
     },
+    // Left over from an earlier run: offer a new QR code. The login is replaced only when the user asks (link.restart).
+    onUnusedCode: () => { needsLink = true; codeAsked = true; },
     onContacts: remember,
     // History arrives once, while linking. Unmarked chats go to the archive (last 30 days only); marked chats go on to
     // `onHistory` (the work DB). History carries no download tickets, so old media of unmarked chats cannot be fetched later.
     onHistory: async (h) => {
       remember(h.contacts);
+      for (const m of h.messages) samePerson(m.sender_id, m.sender_alt);
       if (!archive) return onHistory ? onHistory(h) : undefined;
       const seen = new Map();
       const toArchive = [];
@@ -143,6 +170,8 @@ export function createCompat({ authDir, onQr, onHistory, log = () => {}, source:
     },
     // Both live ("notify") and messages queued while we were offline ("append") are real new messages; the engine dedupes by id.
     onMessage: (m, { raw }) => {
+      samePerson(m.sender_id, m.sender_alt);
+      samePerson(raw?.key?.remoteJid, raw?.key?.remoteJidAlt);
       // The name people chose for themselves comes with their messages; keep it for chats that have no saved name.
       if (!m.from_me && m.sender_name && m.sender_id) remember([{ id: m.sender_id, name: m.sender_name, saved: false }]);
       emit('message', toEngineMessage(m, { names, raw, bookLoaded }));
@@ -156,6 +185,15 @@ export function createCompat({ authDir, onQr, onHistory, log = () => {}, source:
     onCall: (c) => emit('call', { peerJid: c.from, id: c.id }),
   };
   const source = injected || createSourceFn({ authDir, ...handlers });
+
+  // Start again unlinked, with a fresh login. Clicks that arrive meanwhile share the same restart.
+  const relink = () => {
+    failure = null;
+    relinking ??= Promise.resolve().then(() => source.relink())
+      .then(() => { loggedOut = false; codeAsked = false; })
+      .finally(() => { relinking = null; });
+    return relinking;
+  };
 
   const denied = (name) => async () => { throw new ReadOnlyViolation(name); };
   const client = {
@@ -195,6 +233,20 @@ export function createCompat({ authDir, onQr, onHistory, log = () => {}, source:
     /** Linking this computer to a WhatsApp account. */
     link: {
       get needed() { return needsLink; },
+      /** No QR code will arrive until restart(). */
+      get needsRestart() { return needsLink && (loggedOut || codeAsked); },
+      /** Connections keep ending before a QR code arrives: { code, attempts, retryInSec }, or null. */
+      get problem() {
+        if (!needsLink || !failure || failure.attempts < 2) return null; // a single drop is normal, e.g. when the QR codes ran out
+        return { code: failure.code, attempts: failure.attempts, retryInSec: Math.max(0, Math.ceil((failure.retryAt - Date.now()) / 1000)) };
+      },
+      /** Throw away an unused login and connect again, which brings a new QR code. Never touches a linked account.
+       *  With no login to throw away it only skips the wait before the next try. */
+      restart: async () => {
+        if (!needsLink || state === 'CONNECTED') throw new Error('already linked');
+        if (loggedOut || codeAsked) await relink();
+        else source.retry?.();
+      },
       /**
        * Ask WhatsApp for an 8-character code for this phone number (digits with country code). The user types the code
        * on the phone: WhatsApp > Linked devices > Link a device > Link with phone number instead.
@@ -203,8 +255,9 @@ export function createCompat({ authDir, onQr, onHistory, log = () => {}, source:
         const digits = String(phone || '').replace(/[^0-9]/g, '');
         if (digits.length < 9 || digits.length > 15) throw new Error('bad phone number');
         if (state === 'CONNECTED') throw new Error('already linked');
-        if (loggedOut) { loggedOut = false; await source.relink(); await new Promise((r) => setTimeout(r, 2500)); }
+        if (loggedOut || relinking) { await relink(); await new Promise((r) => setTimeout(r, 2500)); }
         if (!source.socket) throw new Error('not ready yet');
+        codeAsked = true;
         return source.socket.requestPairingCode(digits);
       },
     },

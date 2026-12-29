@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="5" y1="4" x2="18.873" y2="19.301" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="5" y1="4" x2="21.868" y2="18.883" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>sec-tasks.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M8 4 L17 4 C18.657 4 20 5.343 20 7 L20 18 C20 19.657 18.657 21 17 21 L8 21 C6.343 21 5 19.657 5 18 L5 7 C5 5.343 6.343 4 8 4 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 4 L8 2 L17 2 L17 4 M8 12 L10 14 L15 9 M8 18 L16 18" fill="none" stroke="#d2f1ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

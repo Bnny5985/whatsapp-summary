@@ -103,7 +103,7 @@ const TOOLS = [
     },
   },
   {
-    name: 'whatsapp_tslil',
+    name: 'whatsapp_partner',
     description: "The user's partner chat: what they asked for, open tasks, lists they sent, whether they are waiting for a reply.",
     inputSchema: { type: 'object', properties: {} },
     run: async () => {
@@ -131,12 +131,12 @@ const TOOLS = [
   },
   {
     name: 'whatsapp_people',
-    description: 'What the bot learned about people across all chats (profiles and remembered facts).',
+    description: 'Facts about people that the owner wrote or answered. Memory collected from messages stays on the computer and is not returned.',
     inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Optional: only this person' } } },
     run: async ({ name }) => {
       const m = await botApi('/api/memory');
-      const people = (m.people || []).filter((p) => !name || [p.name, ...(p.aliases || [])].some((n) => String(n || '').includes(name)));
-      return people.map((p) => `## ${p.name || p.id}\n${p.profile || '(no profile yet)'}\n${(p.facts || []).map((f) => `• ${f.answer}`).join('\n')}`).join('\n\n') || 'Nothing learned yet.';
+      const facts = (m.person_facts || []).filter((f) => !name || String(f.subject || '').includes(name));
+      return facts.map((f) => `• ${f.subject ? `${f.subject}: ` : ''}${f.answer}`).join('\n') || 'Nothing saved yet.';
     },
   },
 ];
@@ -152,7 +152,7 @@ async function handle(msg) {
         protocolVersion: params?.protocolVersion || '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'whatsapp-bot', version: VERSION },
-        instructions: 'Read-only access to the user\'s WhatsApp summary bot (Hebrew chats). Use whatsapp_search for facts, whatsapp_tslil for his partner, whatsapp_tasks / whatsapp_events for to-dos and dates.',
+        instructions: 'Read-only access to the user\'s WhatsApp summary bot (Hebrew chats). Use whatsapp_search for facts, whatsapp_partner for their partner, whatsapp_tasks / whatsapp_events for to-dos and dates.',
       } });
     }
     if (method === 'ping') return send({ jsonrpc: '2.0', id, result: {} });

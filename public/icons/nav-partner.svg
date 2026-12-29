@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="3" y1="4.394" x2="14.986" y2="21.675" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="3" y1="4.394" x2="18.448" y2="22.212" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>nav-partner.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M12 20 C12 20 3 15 3 8.7 C3 3.9 9 2.8 12 7 C15 2.8 21 3.9 21 8.7 C21 15 12 20 12 20 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6.4 8.1 C6.8 6.9 7.7 6.3 8.7 6.3" fill="none" stroke="#ffffff" stroke-opacity="0.72" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

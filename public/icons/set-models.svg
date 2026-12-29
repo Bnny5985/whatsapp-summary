@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="5" y1="5" x2="16.2" y2="19" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="5" y1="5" x2="19" y2="19" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>set-models.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M8 5 L16 5 C17.657 5 19 6.343 19 8 L19 16 C19 17.657 17.657 19 16 19 L8 19 C6.343 19 5 17.657 5 16 L5 8 C5 6.343 6.343 5 8 5 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M10 9 L14 9 C14.552 9 15 9.448 15 10 L15 14 C15 14.552 14.552 15 14 15 L10 15 C9.448 15 9 14.552 9 14 L9 10 C9 9.448 9.448 9 10 9 Z" fill="none" stroke="#d2f1ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8 2 L8 5 M16 2 L16 5 M8 19 L8 22 M16 19 L16 22 M2 8 L5 8 M2 16 L5 16 M19 8 L22 8 M19 16 L22 16" fill="none" stroke="#d2f1ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

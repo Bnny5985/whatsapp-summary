@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="4.118" y1="3" x2="18.549" y2="19.065" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="4.118" y1="3" x2="21.7" y2="18.658" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>nav-memory.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M12 3 C13.841 2.986 15.505 4.095 16.2 5.8 C17.978 6.226 19.36 7.625 19.763 9.409 C20.167 11.192 19.522 13.05 18.1 14.2 C18.74 15.609 18.627 17.246 17.802 18.555 C16.976 19.864 15.547 20.67 14 20.7 L12 19 L10 20.7 C8.453 20.67 7.024 19.864 6.198 18.555 C5.373 17.246 5.26 15.609 5.9 14.2 C4.478 13.05 3.833 11.192 4.237 9.409 C4.64 7.625 6.022 6.226 7.8 5.8 C8.495 4.095 10.159 2.986 12 3 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 5 L12 19 M8 8 L12 11 L16 8 M8 15 L12 13 L16 15" fill="none" stroke="#d2f1ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

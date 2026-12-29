@@ -1,23 +1,23 @@
 // "Memory" - what the bot knows about the people and the groups, and how it keeps learning.
 //
-//  1. Group character  - nightly, the model writes a short description of every marked group:
-//     tone, typical topics, who does what, slang/abbreviations, how people write.
+//  1. Groups and contacts - sentences they really wrote, with their source, only where the owner turned it on (knowledge.js).
+//     Two kinds that never mix. Rules collect them; no model describes a person or a group.
 //  2. Daily questions  - every evening the bot asks the owner 3-5 short questions about things it
 //     wasn't sure of today (who is X, what does a word mean, is this group work or family...).
 //     Answers are stored and become facts.
-//  3. People           - one memory per PERSON across all chats (keyed by phone number): what they
-//     wrote in groups and in private, their profile, and every fact learned about them.
-//  4. Context          - every summary / question / analysis gets the facts + group character +
-//     the people in that chat, so the bot understands the context better every day.
+//  3. Context          - a summary / question / analysis gets the owner's notes and facts, and a few relevant facts of 1.
 //
-// Everything stays in the local SQLite file. Nothing here sends anything anywhere except the
-// local model (LM Studio) and, if configured, the owner's own Telegram chat.
+// Earlier versions let a model write profiles. They are kept in the database, shown as unverified (legacyProfiles), and never used.
+// Everything stays on this computer. What 1. collected is left out of every request that a cloud model could read.
 
 const MAX_CONTEXT_CHARS = 2400;      // small local models: keep the memory block short
 const QUESTIONS_PER_DAY = Number(process.env.DAILY_QUESTIONS || 4);
 const QUESTIONS_HOUR = Number(process.env.DAILY_QUESTIONS_HOUR ?? 21);
+const { isGroupJid, isPersonJid, realName, displayName, chatTitle, UNKNOWN_SENDER } = require('./chattype');
+const { isPromptEcho, isRunaway, collapseEmoji } = require('./llmtext');
 
-function createMemory({ db, openai, model, events, sanitize, stop, log, logError, skipChat = () => false, budget = null, ownerId = () => null, knownAliases = () => ({}), llmRun = null }) {
+// knowledge: knowledge.js, or null. localModel: the main model runs on this computer. cloudPossible: () => a cloud provider may answer.
+function createMemory({ db, openai, model, events, sanitize, stop, log, logError, skipChat = () => false, budget = null, ownerId = () => null, knownAliases = () => ({}), llmRun = null, knowledge = null, localModel = true, cloudPossible = () => false }) {
   const clip = (s, n) => (String(s || '').length > n ? `${String(s).slice(0, n - 1)}…` : String(s || ''));
 
   // One way to call a model: the hybrid runner (cloud -> local) when available, else the local model.
@@ -31,61 +31,48 @@ function createMemory({ db, openai, model, events, sanitize, stop, log, logError
   const parseArr = (j) => { try { return JSON.parse(j || '[]'); } catch { return []; } };
   const digits = (id) => String(id || '').split('@')[0].replace(/\D/g, '');
 
-  // One block per person: profile (learned from ALL chats) + facts about them.
-  async function personBlock(person, { profileChars = 260, facts = 6 } = {}) {
+  // What the owner taught about one person.
+  async function personBlock(person, { facts = 6 } = {}) {
     if (!person) return '';
-    const f = await db.listPersonFacts(person.id, facts);
-    const lines = [];
-    if (person.profile) lines.push(clip(person.profile, profileChars));
-    for (const x of f) lines.push(`• ${clip(x.answer, 160)}`);
-    return lines.length ? `- ${person.name || person.id}:\n  ${lines.join('\n  ')}` : '';
+    const lines = (await db.listPersonFacts(person.id, facts)).map((x) => `• ${clip(x.answer, 160)}`);
+    return lines.length ? `- ${displayName(person.name)}:\n  ${lines.join('\n  ')}` : '';
   }
 
   // ---------- context block for prompts ----------
-  async function contextFor(chat, { includeProfiles = true } = {}) {
+  /**
+   * What the owner wrote or taught about THIS chat, and relevant sourced facts about it and the people in `rows` (the messages at hand).
+   * explicitOnly (summaries): without the general facts. local: this request is answered on this computer only.
+   */
+  async function contextFor(chat, { explicitOnly = false, rows = [], local = false } = {}) {
     if (!chat) return '';
-    const parts = [];
-    const fresh = chat.group_profile === undefined ? await db.getChat(chat.chat_id) : chat;
-    if (fresh?.group_profile) parts.push(`אופי השיחה "${fresh.name || ''}": ${clip(fresh.group_profile, 500)}`);
-    if (fresh?.notes && fresh.notes.trim()) parts.push(`הערות שהמשתמש כתב: ${clip(fresh.notes.trim(), 300)}`);
-
-    const facts = await db.listMemoryFacts({ chat_id: chat.chat_id, limit: 20, noPerson: true });
-    const general = await db.listMemoryFacts({ chat_id: null, limit: 8, noPerson: true });
-    const factLines = [...facts, ...general].map((f) => `- ${f.subject ? `${f.subject}: ` : ''}${f.answer}`);
-    if (factLines.length) parts.push(`דברים שהמשתמש לימד אותי (אמת, עדיף על ניחוש):\n${factLines.join('\n')}`);
-
-    if (includeProfiles) {
-      // The people in this chat - what is known about each of them from every chat.
-      const senders = await db.getSenderStats(chat.chat_id, 0, 8);
-      const blocks = [];
-      for (const s2 of senders) {
-        const person = await db.getPerson(s2.sender_id);
-        const b2 = person ? await personBlock(person, { profileChars: senders.length > 3 ? 160 : 320 }) : '';
-        if (b2) blocks.push(b2);
-      }
-      if (!blocks.length) {
-        const profiles = (await db.getPersonProfiles(chat.chat_id)).filter((p) => p.profile_text).slice(0, 6);
-        for (const p of profiles) blocks.push(`- ${p.sender_name}: ${clip(p.profile_text, 160)}`);
-      }
-      if (blocks.length) parts.push(`האנשים בשיחה (מה שלמדתי עליהם מכל השיחות):\n${blocks.join('\n')}`);
-    }
-    const text = parts.join('\n\n');
-    return text ? `\n\n--- מה שאני כבר יודע על השיחה הזו ---\n${clip(text, MAX_CONTEXT_CHARS)}\n` : '';
+    const row = chat.notes === undefined ? await db.getChat(chat.chat_id) : chat;
+    const facts = await db.listMemoryFacts({ chat_id: chat.chat_id, limit: explicitOnly ? 12 : 20, noPerson: true });
+    const general = explicitOnly ? [] : await db.listMemoryFacts({ chat_id: null, limit: 8, noPerson: true });
+    const taught = [...facts, ...general].map((f) => `- ${f.subject ? `${f.subject}: ` : ''}${f.answer}`);
+    const stays = localModel && (local || !cloudPossible());
+    const remembered = knowledge && stays ? await knowledge.contextFor(chat, rows).catch((err) => { logError('Memory lookup failed:', err.message); return ''; }) : '';
+    const text = [
+      row?.notes?.trim() ? `הערות שהמשתמש כתב: ${clip(row.notes.trim(), 300)}` : '',
+      remembered,
+      taught.length ? `דברים שהמשתמש לימד אותי:\n${taught.join('\n')}` : '',
+    ].filter(Boolean).join('\n');
+    return text ? `\n\n--- רקע בלבד, לא נאמר בהודעות ---\n${clip(text, MAX_CONTEXT_CHARS)}\n` : '';
   }
 
-  // People whose name / nickname / chat name appears in a free-text question.
+  // An older version registered groups as people: such a row is not a person.
+  const isPerson = (p) => !parseArr(p.ids).some(isGroupJid);
+
+  /** People whose name / nickname / chat name appears in a free-text question. unique: nobody else fits the same words. */
   async function peopleNamedIn(text) {
     const q = String(text || '');
-    const people = await db.listPeople(300);
     const out = [];
-    for (const p of people) {
-      const names = [p.name, ...parseArr(p.aliases)].map((n) => String(n || '').trim()).filter((n) => n.length >= 2);
+    for (const p of (await db.listPeople(300)).filter(isPerson)) {
+      const names = [p.name, ...parseArr(p.aliases)].map((n) => realName(n)).filter((n) => n && n.length >= 2 && n !== UNKNOWN_SENDER);
       const firsts = names.map((n) => n.split(/\s+/)[0]).filter((n) => n.length >= 3);
-      if ([...names, ...firsts].some((n) => q.includes(n))) {
-        out.push({ id: p.id, person: p, names, ids: [p.id, ...parseArr(p.ids).map(digits)].filter(Boolean) });
-      }
+      const best = [...names, ...firsts].filter((n) => q.includes(n)).sort((a, b) => b.length - a.length)[0];
+      if (best) out.push({ id: p.id, person: p, names, best, ids: [p.id, ...parseArr(p.ids).map(digits)].filter(Boolean) });
     }
-    return out.slice(0, 4);
+    return out.map((p) => ({ ...p, unique: !out.some((o) => o !== p && o.id !== p.id && o.best.includes(p.best)) })).slice(0, 4);
   }
 
   // For questions across all chats: general facts + the people the question is about.
@@ -93,22 +80,24 @@ function createMemory({ db, openai, model, events, sanitize, stop, log, logError
     const parts = [];
     const facts = await db.listMemoryFacts({ limit: 20, noPerson: true });
     if (facts.length) parts.push(facts.map((f) => `- ${f.chat_name ? `[${f.chat_name}] ` : ''}${f.subject ? `${f.subject}: ` : ''}${f.answer}`).join('\n'));
-    for (const n of await peopleNamedIn(question)) {
-      const b2 = await personBlock(n.person, { profileChars: 400, facts: 12 });
+    for (const n of (await peopleNamedIn(question)).filter((x) => x.unique)) { // two people with one name: nobody is picked
+      const b2 = await personBlock(n.person, { facts: 12 });
       if (b2) parts.push(b2);
     }
     return parts.length ? `\n\n--- מה שאני כבר יודע ---\n${clip(parts.join('\n'), MAX_CONTEXT_CHARS)}\n` : '';
   }
 
-  // ---------- people: learn each person from every chat ----------
+  // ---------- people: who writes in the chats (names only, to recognize them in a question) ----------
   async function registerPeople({ days = 60 } = {}) {
     const chats = (await db.listListeningChats()).filter((c) => !skipChat(c));
     const top = await db.topSenders(chats.map((c) => c.chat_id), Math.floor(Date.now() / 1000) - days * 86400, 40);
     const me = digits(ownerId());
+    const privates = new Map();
+    for (const c of chats) if (c.chat_type === 'direct') privates.set(await db.canonicalId(c.chat_id), realName(c.name));
     for (const t of top) {
-      if (me && digits(t.sender_id) === me) continue;
-      const priv = chats.find((c) => !c.is_group && digits(c.chat_id) === digits(t.sender_id));
-      await db.upsertPerson({ id: t.sender_id, name: t.sender_name, ids: [t.sender_id], aliases: [t.sender_name, priv?.name], message_count: t.count });
+      if (!isPersonJid(t.sender_id) || (me && digits(t.sender_id) === me)) continue;
+      const name = t.sender_name === UNKNOWN_SENDER ? null : realName(t.sender_name);
+      await db.upsertPerson({ id: t.sender_id, name, ids: [t.sender_id], aliases: [name, privates.get(await db.canonicalId(t.sender_id))], message_count: t.count });
     }
     for (const [id, names] of Object.entries(knownAliases() || {})) {
       if (id) await db.upsertPerson({ id, aliases: names, ids: [`${id}@c.us`] });
@@ -116,119 +105,58 @@ function createMemory({ db, openai, model, events, sanitize, stop, log, logError
     return top;
   }
 
-  async function learnPerson(id, { deep = false } = {}) {
-    const person = await db.getPerson(id);
-    if (!person) return null;
-    const ids = parseArr(person.ids).length ? parseArr(person.ids) : [id];
-    let rows = await db.getMessagesByPerson(ids, Math.floor(Date.now() / 1000) - 120 * 86400, 600);
-    if (rows.length < 5) return null;
-    const lineOf = (r) => `[${r.is_group ? `קבוצה: ${r.chat_name || ''}` : 'פרטי'}] ${clip(String(r.content).replace(/\n+/g, ' / '), 300)}`;
-    const facts = (await db.listPersonFacts(person.id, 20)).map((f) => `- ${f.answer}`).join('\n');
-    const allRows = rows;
-    const name = person.name || person.id;
-    const ask = deep
-      ? `כתוב פרופיל של ${name} ב-8 עד 12 שורות קצרות, כל שורה מתחילה ב-"• ":
-• מי היא בשבילי ומה הסגנון שלה בכתיבה (איך היא מבקשת דברים, מתי היא דחופה, אימוג׳ים/קיצורים שלה)
-• מה היא אוהבת ומה חשוב לה
-• שגרה קבועה (ילדים, גן, עבודה, שעות, חיות)
-• אנשים שהיא מזכירה ומי הם
-• בקשות שחוזרות על עצמן ומה היא מצפה שאעשה
-• דברים שכדאי לי לזכור (תאריכים, העדפות, דברים שמרגיזים אותה)`
-      : `כתוב פרופיל קצר של ${name} ב-3 עד 5 שורות, כל שורה מתחילה ב-"• ": מי זה כנראה ומה הקשר שלו אליי, על מה הוא מדבר, איך הוא כותב (רשמי/סלנג/קיצורים/הומור), ומה הוא בדרך כלל מבקש ממני או מהקבוצה.`;
-    const text = await gen({
-      task: `learn person ${name}`,
-      sensitive: allRows.some((r) => !r.is_group),
-      maxTokens: deep ? 700 : 420,
-      build: (ctx) => {
-        rows = budget ? budget.fitNewest(allRows, lineOf, budget.historyBudget({ answerTokens: deep ? 700 : 420, fixedText: facts, context: ctx }) - 400) : allRows;
-        return [
-          { role: 'system', content: 'אתה מכיר אנשים לפי ההודעות שלהם בוואטסאפ. כותב בעברית, עובדתי, בלי להמציא, בגוף שלישי.' },
-          { role: 'user', content: `אלה ${rows.length} הודעות ש"${name}" כתב/ה בכל השיחות שלי (קבוצות ופרטי).${facts ? `\nמה שכבר ידוע עליו/ה (אמת):\n${facts}` : ''}\n\n${rows.map(lineOf).join('\n')}\n\n${ask}` },
-        ];
-      },
-    });
-    if (text) await db.setPersonProfile(person.id, text);
-    return text;
-  }
-
-  // Nightly: learn the most active people + always the people that matter most (deep).
-  async function learnPeople({ important = [], max = 12 } = {}) {
-    const top = await registerPeople();
-    const done = new Set();
-    for (const id of important.filter(Boolean)) {
-      if (!(await db.getPerson(id))) await db.upsertPerson({ id, ids: [`${digits(id)}@c.us`] });
-      await learnPerson(id, { deep: true }).catch((err) => logError('learnPerson failed:', err.message));
-      done.add(digits(id));
-    }
-    let n = 0;
-    for (const t of top) {
-      if (n >= max || done.has(digits(t.sender_id)) || t.count < 8) continue;
-      await learnPerson(t.sender_id).catch((err) => logError('learnPerson failed:', err.message));
-      done.add(digits(t.sender_id));
-      n += 1;
-    }
-    log(`Learned ${done.size} people across all chats`);
-    return done.size;
-  }
-
-  // Short facts learned along the way (e.g. from the Partner analysis) -> that person's memory, no duplicates.
+  // What a model noticed along the way (the Partner analysis). It is a guess: kept as "unverified", never used until the owner keeps it.
   async function rememberAboutPerson(id, items, { chat = null, names = [] } = {}) {
     if (!id || !items || !items.length) return 0;
     const cur = await db.getPerson(id);
     const key = await db.upsertPerson({ id, name: cur?.name ? null : names.find((x) => x && !/love|אהובתי/i.test(x)) || names[0] || null, aliases: names, ids: [String(id).includes('@') ? id : `${digits(id)}@c.us`] });
     const person = await db.getPerson(key);
     const norm = (t) => String(t || '').replace(/[^\p{L}\p{N}]/gu, '');
-    const existing = (await db.listPersonFacts(key, 200)).map((f) => norm(f.answer));
+    if (!key) return 0;
+    const existing = [...await db.listPersonFacts(key, 200), ...(await db.listUnverified()).learned.filter((f) => f.person_id === key)].map((f) => norm(f.answer));
     let added = 0;
     for (const raw of items.slice(0, 6)) {
       const t = String(raw || '').trim();
       const n = norm(t);
       if (n.length < 5 || existing.some((e) => e === n || e.includes(n) || (n.includes(e) && e.length > 12))) continue;
       const qid = await db.addQuestion({ day: events.israelParts().date, chat_id: chat?.chat_id || null, chat_name: chat?.name || null, about: 'learned', subject: person?.name || names[0] || null, question: null, person_id: key });
-      await db.updateQuestion(qid, { answer: clip(t, 300), status: 'answered', answered_at: Math.floor(Date.now() / 1000) });
+      await db.updateQuestion(qid, { answer: clip(t, 300), status: 'unverified', answered_at: Math.floor(Date.now() / 1000) });
       existing.push(n);
       added += 1;
     }
-    if (added) log(`Remembered ${added} new thing(s) about ${person?.name || key}`);
+    if (added) log(`${added} unverified note(s) about one person were kept for review`);
     return added;
   }
 
-  // ---------- 1. group character ----------
-  async function learnGroup(chat) {
-    let rows = await db.getRecentMessages(chat.chat_id, 200);
-    if (rows.length < 15) return null;
-    const known = await contextFor(chat, { includeProfiles: true });
-    const allRows = rows;
-    const raw = await gen({
-      task: `learn chat ${chat.name || ''}`,
-      sensitive: !chat.is_group,
-      localOnly: Boolean(chat.local_only),
-      maxTokens: 380,
-      build: (ctx) => {
-      rows = budget ? budget.fitNewest(allRows, (r) => `${r.sender_name}: ${clip(r.content, 220)}`, budget.historyBudget({ answerTokens: 380, fixedText: known, context: ctx }) - 300) : allRows;
-      const history = rows.map((r) => `${r.from_me ? 'אני' : r.sender_name}: ${clip(r.content, 220)}`).join('\n');
-      return [
-        { role: 'system', content: 'אתה מנתח שיחות וואטסאפ. כותב בעברית, קצר ועובדתי, בלי להמציא.' },
-        {
-          role: 'user',
-          content: `להלן ${rows.length} ההודעות האחרונות מהשיחה "${chat.name || chat.chat_id}" ("אני" = המשתמש).${known}
+  // ---------- 1. groups and contacts ----------
+  /** Reads what is new in one chat, as a group or as a contact by its own type. Refused when that memory is off. */
+  async function learnChat(chat) {
+    const scope = knowledge && await knowledge.scopeOf(chat);
+    if (!scope) throw new Error('סוג השיחה לא ודאי, ולכן לא נשמר עליה זיכרון');
+    return { kind: scope.kind, ...await knowledge.collect(scope.kind, scope.id) };
+  }
 
-${history}
-
-תאר את אופי השיחה ב-4 עד 6 שורות קצרות, כל שורה מתחילה ב-"• ":
-• מה סוג השיחה (משפחה / עבודה / חברים / ועד / קניות...) ומה המטרה שלה
-• הנושאים שחוזרים
-• מי האנשים המרכזיים ומה התפקיד של כל אחד
-• איך כותבים (רשמי / סלנג / קיצורים / אימוג׳ים / הודעות קוליות) ומילים או קיצורים מיוחדים ומה הם אומרים
-• מה בדרך כלל דורש ממני פעולה בשיחה הזו`,
-        },
-      ];
-      },
-    });
-    const text = sanitize(raw);
-    if (!text) return null;
-    await db.setGroupProfile(chat.chat_id, text);
-    return text;
+  /**
+   * Profiles that a model wrote in earlier versions: [{ kind, id, name, text, at, status: 'unverified' }]. Nothing is deleted and nothing uses
+   * them. kind 'unknown': it cannot be said for certain who or what it is about.
+   */
+  async function legacyProfiles() {
+    const out = [];
+    const push = (kind, id, name, text, at) => { if (String(text || '').trim()) out.push({ kind, id: kind === 'unknown' ? null : id, name: kind === 'unknown' ? 'רשומה לא מזוהה' : displayName(name), text: collapseEmoji(text), at, status: 'unverified' }); };
+    const chats = await db.listChatsWithStats(0);
+    const groups = new Set(chats.filter((c) => c.chat_type === 'group').map((c) => digits(c.chat_id)));
+    for (const c of chats) if (c.group_profile) push({ group: 'group', direct: 'contact' }[c.chat_type] || 'unknown', c.chat_type === 'direct' ? await db.canonicalId(c.chat_id) : c.chat_id, chatTitle(c), c.group_profile, c.group_profile_at);
+    const { members, learned } = await db.listUnverified();
+    const contactOf = async (person) => {
+      if (!person || !isPerson(person) || groups.has(String(person.id))) return null;
+      const known = new Set();
+      for (const id of parseArr(person.ids).filter(isPersonJid)) known.add(await db.canonicalId(id));
+      return known.size === 1 ? [...known][0] : null; // several ids that WhatsApp did not link: not certain
+    };
+    for (const p of await db.listPeople(300)) if (p.profile) { const id = await contactOf(p); push(id ? 'contact' : 'unknown', id, p.name, p.profile, p.profile_at); }
+    for (const p of members) { const ok = isPersonJid(p.sender_id); push(ok ? 'contact' : 'unknown', ok ? await db.canonicalId(p.sender_id) : null, p.sender_name, p.profile_text, p.updated_at); }
+    for (const f of learned) { const person = await db.getPerson(f.person_id); const id = await contactOf(person); push(id ? 'contact' : 'unknown', id, person?.name || f.subject, f.answer, f.answered_at); }
+    return out;
   }
 
   // ---------- 2. daily questions ----------
@@ -238,22 +166,22 @@ ${history}
 
     const since = Math.floor(Date.now() / 1000) - 24 * 3600;
     const active = (await db.getActiveChatsSince(since, 3))
-      .filter((c) => !c.is_unknown && !skipChat(c))
+      .filter((c) => !c.is_unknown && c.chat_type !== 'unknown' && !skipChat(c))
       .slice(0, 5);
     if (!active.length) { await db.setSetting('last_questions_date', today); return []; }
 
-    const asked = (await db.listQuestions({ status: null, limit: 60 })).map((q) => `- ${q.question}`).join('\n');
+    const asked = (await db.listQuestions({ status: null, limit: 60 })).filter((q) => q.question).map((q) => `- ${q.question}`).join('\n');
     const perChatRows = [];
     for (const c of active) {
       const rows = (await db.getMessagesSince(c.chat_id, since, 200)).slice(-150);
-      if (rows.length) perChatRows.push({ c, rows, ctx: clip(await contextFor(c, { includeProfiles: false }), 300) });
+      if (rows.length) perChatRows.push({ c, rows, ctx: clip(await contextFor(c, { rows, local: active.some((x) => x.local_only) }), 300) });
     }
     if (!perChatRows.length) return [];
     const makeBlocks = (ctxTokens) => {
       const perChat = budget ? Math.floor((budget.historyBudget({ answerTokens: 700, fixedText: asked, context: ctxTokens }) - 600) / perChatRows.length) : 1e9;
       return perChatRows.map(({ c, rows, ctx }) => {
         const fit = budget ? budget.fitNewest(rows, (r) => `${r.sender_name}: ${clip(r.content, 200)}`, perChat - 150) : rows;
-        return `=== שיחה: "${c.name || c.chat_id}" ===${ctx}\n${fit.map((r) => `${r.from_me ? 'אני' : r.sender_name}: ${clip(r.content, 200)}`).join('\n')}`;
+        return `=== ${c.chat_type === 'group' ? 'קבוצה' : 'שיחה פרטית'}: "${chatTitle(c)}" ===${ctx}\n${fit.map((r) => `${r.from_me ? 'אני' : displayName(r.sender_name)}: ${clip(collapseEmoji(r.content), 200)}`).join('\n')}`;
       });
     };
 
@@ -273,7 +201,7 @@ ${makeBlocks(ctxTokens).join('\n\n')}
 
 נסח עד ${QUESTIONS_PER_DAY} שאלות קצרות למשתמש, שהתשובות עליהן יעזרו לך להבין טוב יותר את הקונטקסט בפעם הבאה:
 מי זה אדם מסוים ומה הקשר שלו למשתמש, מה פירוש מילה/קיצור/כינוי, האם משהו שנאמר דורש ממנו פעולה, מה האופי של קבוצה, איך מישהו מתבטא (צוחק? רציני?).
-שאלות ספציפיות לדברים שבאמת עלו היום, שאפשר לענות עליהן במשפט אחד. אל תשאל על דברים שכבר ידועים לך.
+שאלות ספציפיות לדברים שבאמת עלו היום, שאפשר לענות עליהן במשפט אחד. אל תשאל על דברים שכבר ידועים לך. אל תניח בשאלה מין, קרבה או תפקיד שלא נכתבו.
 אל תחזור על שאלות שכבר נשאלו:
 ${asked || '(אין)'}
 
@@ -289,14 +217,15 @@ ${asked || '(אין)'}
     const seen = new Set((await db.listQuestions({ status: null, limit: 300 })).map((x) => norm(x.question)));
     for (const q of list.slice(0, QUESTIONS_PER_DAY)) {
       const question = String(q?.question || '').trim();
-      if (question.length < 6 || seen.has(norm(question))) continue; // never ask the same thing twice
+      if (question.length < 6 || seen.has(norm(question)) || isPromptEcho(question) || isRunaway(question)) continue; // never ask the same thing twice
       seen.add(norm(question));
       const chatName = String(q.chat || '').replace(/["״]/g, '').trim();
-      let chat = active.find((c) => (c.name || c.chat_id) === chatName) || active.find((c) => chatName && String(c.name || '').includes(chatName));
-      if (!chat && chatName.length > 2) chat = await db.findAnyChatByName(chatName);
-      if (chat && skipChat(chat)) continue;
+      // Two chats with one name: the question is kept without a chat, never put on a guess.
+      const only = (list) => (list.length === 1 ? list[0] : null);
+      const titleOf = (c) => chatTitle(c).replace(/["״]/g, '');
+      const chat = chatName ? only(active.filter((c) => titleOf(c) === chatName)) || only(active.filter((c) => titleOf(c).includes(chatName))) : null;
       const about = ['person', 'group', 'word', 'action'].includes(q.about) ? q.about : 'group';
-      const who = about === 'person' && q.subject ? (await peopleNamedIn(String(q.subject)))[0] : null;
+      const who = about === 'person' && q.subject ? only((await peopleNamedIn(String(q.subject))).filter((p) => p.unique)) : null;
       const id = await db.addQuestion({
         day: today,
         chat_id: chat?.chat_id || null,
@@ -350,7 +279,7 @@ ${asked || '(אין)'}
     }, 60 * 1000);
   }
 
-  return { contextFor, generalContext, peopleNamedIn, registerPeople, learnPerson, learnPeople, rememberAboutPerson, learnGroup, generateDailyQuestions, answerQuestion, addFact, startQuestionScheduler, QUESTIONS_HOUR };
+  return { contextFor, generalContext, peopleNamedIn, registerPeople, rememberAboutPerson, learnChat, legacyProfiles, knowledge, generateDailyQuestions, answerQuestion, addFact, startQuestionScheduler, QUESTIONS_HOUR };
 }
 
 module.exports = { createMemory };

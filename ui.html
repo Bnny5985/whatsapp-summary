@@ -7,67 +7,65 @@
 <link rel="manifest" href="/public/manifest.webmanifest">
 <link rel="icon" href="/public/icon-192.png">
 <link rel="apple-touch-icon" href="/public/apple-touch-icon.png">
-<meta name="theme-color" content="#06060c">
+<meta name="theme-color" content="#0d1210">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="סיכומים">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&family=Heebo:wght@300;400;500;600;700&display=swap" rel="stylesheet" referrerpolicy="no-referrer">
 <style>
+/* Core layout styles (fonts & molded-glass system loaded via /public/wb-glass.css after settings.css). */
 /* =====================================================================
-   DESIGN v11 - "depth": dark night, glowing glass slabs floating in 3D.
-   Fonts: Rubik (headings, numbers) + Heebo (text); system font if offline.
-   3D: cards tilt toward the pointer (desktop only), light follows the pointer,
-   layered shadows; everything still when "reduce motion" is on.
+   DESIGN v12 - "Green Molded Glass": dark charcoal base, transparent
+   green glass slabs with subtle crisp edge/refraction (no heavy glows).
+   Fonts: Rubik throughout, including headings; system fallback offline.
+   Full RTL Hebrew responsive layout including 360/390/412px mobile.
    ===================================================================== */
 :root {
-  --bg: #06060c;
-  --bg-2: #0c0b18;
-  --slab: linear-gradient(160deg, rgba(38, 36, 64, .78), rgba(16, 15, 30, .86));
-  --slab-solid: #14132a;
-  --solid-1: #121124;
-  --solid-2: #1b1a33;
-  --surface-1: rgba(255, 255, 255, .04);
-  --surface-2: rgba(255, 255, 255, .07);
-  --surface-3: rgba(255, 255, 255, .11);
-  --border: rgba(255, 255, 255, .09);
-  --border-strong: rgba(255, 255, 255, .17);
-  --edge: rgba(255, 255, 255, .22);          /* lit top edge of a slab */
+  --bg: #0c100f;
+  --bg-2: #121816;
+  --slab: linear-gradient(155deg, rgba(32, 48, 42, .62), rgba(16, 22, 20, .82));
+  --slab-solid: #141c19;
+  --solid-1: #111715;
+  --solid-2: #18221e;
+  --surface-1: rgba(215, 245, 232, .04);
+  --surface-2: rgba(215, 245, 232, .075);
+  --surface-3: rgba(215, 245, 232, .12);
+  --border: rgba(140, 220, 180, .14);
+  --border-strong: rgba(140, 220, 180, .26);
+  --edge: rgba(210, 255, 232, .22);          /* subtle molded-glass refraction edge */
 
-  --text: #f6f4ff;
-  --text-2: #b9b4d6;
-  --text-3: #7f7aa3;
+  --text: #eef6f2;
+  --text-2: #b9cec3;
+  --text-3: #7f998c;
 
-  --brand: #b46bff;
-  --brand-2: #ff4fb8;
-  --brand-soft: rgba(180, 107, 255, .16);
-  --brand-line: rgba(180, 107, 255, .45);
-  --love: #ff4f9a;
-  --love-2: #ff8ac0;
-  --sunset: #ff8a3d;
-  --ocean: #38bdf8;
-  --mint: #2ee6a6;
-  --danger: #ff5470;
-  --warn: #ffb547;
+  --brand: #34c77b;
+  --brand-2: #1f9d63;
+  --brand-soft: rgba(52, 199, 123, .14);
+  --brand-line: rgba(52, 199, 123, .42);
+  --love: #c7d96c;
+  --love-2: #e2ee9e;
+  --sunset: #d9b65c;
+  --ocean: #5cb5a8;
+  --mint: #34c77b;
+  --danger: #e2747d;
+  --warn: #d8c05f;
 
-  --grad-brand: linear-gradient(135deg, #8b5cf6, #d946ef 55%, #ff4fb8);
-  --grad-love: linear-gradient(135deg, #ff4f9a 0%, #e8318a 40%, #9b3bff 100%);
-  --grad-sunset: linear-gradient(135deg, #ffb347, #ff6a3d 60%, #ff3d7f);
-  --grad-ocean: linear-gradient(135deg, #38bdf8, #6366f1);
-  --grad-mint: linear-gradient(135deg, #2ee6a6, #14b8a6);
+  --grad-brand: linear-gradient(145deg, #3fd487, #1f9d63);
+  --grad-love: linear-gradient(145deg, #c7d96c, #7fa34d);
+  --grad-sunset: linear-gradient(145deg, #d9b65c, #a88836);
+  --grad-ocean: linear-gradient(145deg, #5cb5a8, #2f7a72);
+  --grad-mint: linear-gradient(145deg, #34c77b, #1d8f59);
 
-  --font-head: "Rubik", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Heebo", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --fs-xs: 12px; --fs-sm: 13.5px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 21px; --fs-2xl: 28px; --fs-3xl: 40px;
+  --font-head: "Rubik", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Rubik", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --fs-xs: 12px; --fs-sm: 13.5px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 21px; --fs-2xl: 26px; --fs-3xl: 34px;
 
-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 28px; --s7: 40px;
-  --r-sm: 10px; --r-md: 14px; --r-lg: 22px; --r-xl: 30px; --r-pill: 999px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 26px; --s7: 36px;
+  --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 26px; --r-pill: 999px;
 
-  /* layered depth shadows: contact + mid + far */
-  --depth-1: 0 1px 0 rgba(255,255,255,.06) inset, 0 2px 4px rgba(0,0,0,.35), 0 10px 24px -8px rgba(0,0,0,.55);
-  --depth-2: 0 1px 0 rgba(255,255,255,.08) inset, 0 3px 6px rgba(0,0,0,.35), 0 18px 40px -12px rgba(0,0,0,.65), 0 40px 80px -30px rgba(0,0,0,.6);
-  --t-fast: 140ms; --t-med: 260ms; --ease: cubic-bezier(.2, .8, .2, 1);
+  /* molded glass depth: crisp top refraction + grounded soft shadow, no neon glow */
+  --depth-1: 0 1px 0 rgba(220,255,236,.09) inset, 0 -1px 0 rgba(0,0,0,.28) inset, 0 4px 16px -6px rgba(0,0,0,.45);
+  --depth-2: 0 1px 0 rgba(220,255,236,.11) inset, 0 -1px 0 rgba(0,0,0,.35) inset, 0 10px 30px -12px rgba(0,0,0,.58);
+  --t-fast: 140ms; --t-med: 240ms; --ease: cubic-bezier(.2, .8, .2, 1);
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 84px; }
@@ -80,41 +78,32 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .meta { color: var(--text-3); font-size: var(--fs-sm); }
 .muted { color: var(--text-2); }
 .error-text { color: var(--danger); }
+.link-qr { width: min(280px, 100%); aspect-ratio: 1; margin: 0 auto; border-radius: var(--r-md); border: 1px dashed var(--border-strong); overflow: hidden; }
+.link-qr.on { background: #fff; border-color: #fff; }
+.link-qr svg { display: block; width: 100%; height: 100%; }
+.link-steps { text-align: start; margin: 0 0 12px; padding-inline-start: 22px; line-height: 1.9; }
 .skeleton { color: var(--text-3); font-size: var(--fs-sm); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .45; } }
 .row { display: flex; align-items: center; gap: var(--s2); }
 .spacer { flex: 1; }
 .empty { color: var(--text-3); text-align: center; padding: var(--s5); border: 1px dashed var(--border-strong); border-radius: var(--r-md); }
 
-/* ---------- 3D background scene ---------- */
+/* ---------- subtle charcoal + green glass background scene ---------- */
 .scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
-  background: radial-gradient(1200px 700px at 85% -10%, rgba(139, 92, 246, .22), transparent 60%),
-              radial-gradient(900px 600px at 0% 10%, rgba(255, 79, 154, .14), transparent 60%),
+  background: radial-gradient(960px 540px at 85% -8%, rgba(52, 199, 123, .10), transparent 62%),
+              radial-gradient(800px 500px at 8% 18%, rgba(31, 157, 99, .07), transparent 60%),
               linear-gradient(180deg, var(--bg-2), var(--bg) 70%); }
-.scene .floor { position: absolute; left: -50%; right: -50%; bottom: -35vh; height: 80vh; transform-origin: 50% 0;
-  transform: perspective(600px) rotateX(72deg);
-  background-image: linear-gradient(rgba(180, 107, 255, .32) 1px, transparent 1px), linear-gradient(90deg, rgba(180, 107, 255, .32) 1px, transparent 1px);
-  background-size: 60px 60px; mask-image: linear-gradient(to bottom, transparent, #000 35%, transparent 95%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 35%, transparent 95%); animation: floor 14s linear infinite; opacity: .45; }
-@keyframes floor { to { background-position: 0 60px, 0 0; } }
-.scene .orb3d { position: absolute; border-radius: 50%; filter: blur(2px); opacity: .55;
-  background: radial-gradient(circle at 30% 28%, rgba(255,255,255,.85), rgba(255,255,255,0) 18%), radial-gradient(circle at 50% 50%, var(--c1), var(--c2) 70%);
-  box-shadow: 0 30px 80px -10px var(--c1); animation: drift 22s ease-in-out infinite alternate; }
-.scene .o1 { --c1: #9b5cff; --c2: #3b1d7a; width: 180px; height: 180px; top: 14%; left: 6%; }
-.scene .o2 { --c1: #ff4f9a; --c2: #6b1240; width: 110px; height: 110px; top: 58%; left: 82%; animation-duration: 28s; }
-.scene .o3 { --c1: #38bdf8; --c2: #12346b; width: 70px; height: 70px; top: 76%; left: 18%; animation-duration: 18s; }
-@keyframes drift { 0% { transform: translate3d(0, 0, 0) scale(1); } 100% { transform: translate3d(40px, -60px, 0) scale(1.12); } }
+.scene .floor, .scene .orb3d { display: none; }
 
 /* ---------- top bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 35; display: flex; align-items: center; gap: var(--s3); padding: 10px max(16px, 3vw);
-  background: rgba(8, 8, 16, .72); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  background: rgba(12, 16, 15, .82); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
   border-bottom: 1px solid var(--border); }
-.brand { display: flex; align-items: center; gap: var(--s3); font-family: var(--font-head); font-weight: 800; font-size: var(--fs-lg); }
+.brand { display: flex; align-items: center; gap: var(--s3); font-family: var(--font-head); font-weight: 700; font-size: var(--fs-lg); }
 .brand small { display: block; font-family: var(--font-body); font-weight: 400; font-size: 11px; color: var(--text-3); }
-.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; transform-style: preserve-3d; perspective: 200px; }
-.brand-mark i { width: 26px; height: 26px; border-radius: 8px; background: var(--grad-brand); box-shadow: 0 8px 20px -6px rgba(217, 70, 239, .9), inset 0 2px 0 rgba(255,255,255,.4);
-  transform: rotateX(18deg) rotateY(-24deg) rotateZ(8deg); animation: spin3d 9s ease-in-out infinite; }
-@keyframes spin3d { 50% { transform: rotateX(-14deg) rotateY(28deg) rotateZ(-6deg); } }
+.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: linear-gradient(145deg, rgba(52, 199, 123, .16), rgba(16, 26, 22, .72)); border: 1px solid var(--border-strong); box-shadow: var(--depth-1); flex: none; overflow: hidden; }
+.brand-mark img { width: 34px; height: 34px; object-fit: contain; display: block; }
+.brand-mark i { width: 16px; height: 16px; border-radius: 5px; background: var(--grad-brand); display: block; }
 .nav { display: flex; gap: 2px; padding: 4px; border-radius: var(--r-pill); background: var(--surface-1); border: 1px solid var(--border); }
 .nav a { position: relative; color: var(--text-2); text-decoration: none; font-size: var(--fs-sm); font-weight: 600; padding: 6px 12px; border-radius: var(--r-pill); transition: background var(--t-fast), color var(--t-fast); white-space: nowrap; }
 .nav a:hover { color: var(--text); background: var(--surface-2); }
@@ -130,15 +119,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .btn:hover { background: var(--surface-3); transform: translateY(-1px); }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 1px 0 rgba(0,0,0,.35); }
 .btn:disabled { opacity: .55; cursor: default; transform: none; }
-.btn-primary { background: var(--grad-brand); border-color: transparent; color: #fff;
-  box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 3px 0 #6a1f8f, 0 12px 26px -10px rgba(217, 70, 239, .9); }
-.btn-primary:hover { background: var(--grad-brand); filter: brightness(1.1); }
-.btn-primary:active { box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, 0 1px 0 #6a1f8f; }
-.btn-love { background: var(--grad-love); border-color: transparent; color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.35) inset, 0 3px 0 #7a1446, 0 12px 26px -10px rgba(255, 79, 154, .9); }
+.btn-primary { background: var(--grad-brand); border-color: rgba(160, 245, 200, .28); color: #062115; font-weight: 700;
+  box-shadow: 0 1px 0 rgba(255,255,255,.32) inset, 0 2px 0 rgba(11, 79, 46, .75), 0 8px 18px -8px rgba(0,0,0,.5); }
+.btn-primary:hover { background: var(--grad-brand); filter: brightness(1.06); }
+.btn-primary:active { box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 1px 0 rgba(11, 79, 46, .75); }
+.btn-love { background: var(--grad-love); border-color: rgba(255, 200, 218, .26); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.25) inset, 0 2px 0 rgba(92, 26, 48, .7), 0 8px 18px -8px rgba(0,0,0,.5); }
 .btn-ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--text-2); }
 .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
 .btn-sm { min-height: 30px; padding: 0 11px; font-size: var(--fs-xs); }
 .btn-icon { width: 34px; min-height: 34px; padding: 0; }
+/* Settings: a real button with an icon and a word, so it is easy to find on every system (the ⚙ character is tiny on a Mac). */
+.btn-settings { min-height: 40px; padding: 0 14px; }
+.btn-settings svg { flex: none; }
 .btn.danger, .menu .danger { color: var(--danger); }
 .field, .select { min-height: 40px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: rgba(0, 0, 0, .28); color: var(--text);
   box-shadow: inset 0 2px 6px rgba(0,0,0,.45); outline: none; transition: border-color var(--t-fast), box-shadow var(--t-fast); }
@@ -156,7 +148,7 @@ textarea.field { padding: 9px 14px; resize: vertical; min-height: 40px; }
 .love-hero .check:checked { background: var(--grad-love); }
 .badge { display: inline-grid; place-items: center; height: 22px; min-width: 22px; padding: 0 7px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 700;
   background: var(--surface-3); color: var(--text); font-variant-numeric: tabular-nums; }
-.badge-new { background: var(--grad-brand); color: #fff; box-shadow: 0 4px 12px -4px rgba(217, 70, 239, .9); }
+.badge-new { background: var(--grad-brand); color: #062115; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255,255,255,.32); }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 600;
   background: var(--surface-1); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
 .chip-brand { background: var(--brand-soft); border-color: var(--brand-line); color: #e7d4ff; }
@@ -169,7 +161,7 @@ textarea.field { padding: 9px 14px; resize: vertical; min-height: 40px; }
 .dot.bad { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
 .seg { display: flex; padding: 3px; gap: 3px; background: rgba(0,0,0,.28); border: 1px solid var(--border); border-radius: var(--r-pill); box-shadow: inset 0 2px 6px rgba(0,0,0,.4); }
 .seg button { flex: 1; border: 0; background: none; color: var(--text-2); border-radius: var(--r-pill); min-height: 30px; padding: 0 12px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
-.seg button.on { background: var(--grad-brand); color: #fff; box-shadow: 0 3px 0 #6a1f8f, 0 6px 14px -4px rgba(217, 70, 239, .8); }
+.seg button.on { background: var(--grad-brand); color: #062115; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 2px 6px -2px rgba(0,0,0,.45); }
 
 /* ---------- layout ---------- */
 main { max-width: 1320px; margin: 0 auto; padding: var(--s6) max(16px, 3vw) 120px; }
@@ -178,7 +170,7 @@ main { max-width: 1320px; margin: 0 auto; padding: var(--s6) max(16px, 3vw) 120p
 .h-section { display: flex; align-items: center; gap: var(--s3); margin: 0; font-size: var(--fs-xl); font-weight: 800; letter-spacing: -.01em; }
 .sec-ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 16px; background: var(--surface-2); border: 1px solid var(--border-strong);
   box-shadow: 0 3px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12); transform: perspective(200px) rotateY(-14deg); }
-.h-section.is-hot .sec-ico { background: var(--grad-brand); border-color: transparent; box-shadow: 0 3px 0 #6a1f8f, 0 8px 18px -6px rgba(217,70,239,.9); }
+.h-section.is-hot .sec-ico { background: var(--grad-brand); color: #062115; border-color: rgba(210, 255, 232, .28); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 4px 10px -6px rgba(0,0,0,.5); }
 .h-card { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
 .h-display { margin: var(--s2) 0; font-size: var(--fs-2xl); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
 .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: var(--s5); align-items: start; }
@@ -193,89 +185,80 @@ main { max-width: 1320px; margin: 0 auto; padding: var(--s6) max(16px, 3vw) 120p
   background: linear-gradient(180deg, var(--edge), transparent 18%) top / 100% 1px no-repeat; opacity: .9; }
 .card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity var(--t-med);
   background: radial-gradient(520px circle at var(--mx) var(--my), rgba(255, 255, 255, .10), transparent 45%); }
-.card.tilting { transition: transform 90ms linear, box-shadow var(--t-med); --lift: 14px; box-shadow: var(--depth-2), 0 50px 90px -40px rgba(139, 92, 246, .45); }
+.card.tilting { transition: transform 90ms linear, box-shadow var(--t-med); --lift: 6px; box-shadow: var(--depth-2), 0 18px 36px -18px rgba(0, 0, 0, .65); }
 .card.tilting::after { opacity: 1; }
-.card-pad { padding: var(--s5); }
+.card-pad { padding: var(--s4); }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
 .ttl { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
-.orb { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-size: 19px; color: #fff; font-family: var(--font-head); font-weight: 800;
-  background: var(--grad-brand); transform: perspective(240px) rotateX(10deg) rotateY(-16deg);
-  box-shadow: 0 4px 0 rgba(0,0,0,.35), 0 12px 24px -8px rgba(217, 70, 239, .8), inset 0 2px 0 rgba(255,255,255,.35), inset 0 -6px 12px rgba(0,0,0,.2); }
-.orb.love { background: var(--grad-love); box-shadow: 0 4px 0 #6d1240, 0 12px 26px -8px rgba(255, 79, 154, .9), inset 0 2px 0 rgba(255,255,255,.4); }
-.orb.sunset { background: var(--grad-sunset); box-shadow: 0 4px 0 #8a2a12, 0 12px 26px -8px rgba(255, 106, 61, .85), inset 0 2px 0 rgba(255,255,255,.4); }
-.orb.ocean { background: var(--grad-ocean); box-shadow: 0 4px 0 #1e2a7a, 0 12px 26px -8px rgba(56, 189, 248, .8), inset 0 2px 0 rgba(255,255,255,.4); }
-.orb.mint { background: var(--grad-mint); box-shadow: 0 4px 0 #0c5a4c, 0 12px 26px -8px rgba(46, 230, 166, .7), inset 0 2px 0 rgba(255,255,255,.4); }
-.tone-sunset { background: linear-gradient(160deg, rgba(255, 138, 61, .20), rgba(40, 20, 34, .88) 55%); border-color: rgba(255, 138, 61, .25); }
-.tone-ocean { background: linear-gradient(160deg, rgba(56, 189, 248, .18), rgba(16, 22, 44, .9) 55%); border-color: rgba(56, 189, 248, .25); }
-.tone-violet { background: linear-gradient(160deg, rgba(139, 92, 246, .20), rgba(20, 16, 40, .9) 55%); border-color: rgba(139, 92, 246, .28); }
-.tone-love { background: linear-gradient(160deg, rgba(255, 79, 154, .22), rgba(40, 14, 40, .9) 55%); border-color: rgba(255, 79, 154, .3); }
+.orb { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 16px; color: #082015; font-family: var(--font-head); font-weight: 700;
+  background: var(--grad-brand); border: 1px solid rgba(210, 255, 232, .22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 4px 12px -6px rgba(0,0,0,.55); }
+.orb.love { background: var(--grad-love); color: #16200b; }
+.orb.sunset { background: var(--grad-sunset); color: #1f1706; }
+.orb.ocean { background: var(--grad-ocean); color: #061c1a; }
+.orb.mint { background: var(--grad-mint); color: #062015; }
+.tone-sunset { background: linear-gradient(160deg, rgba(217, 182, 92, .11), rgba(16, 22, 20, .86) 58%); border-color: rgba(217, 182, 92, .22); }
+.tone-ocean { background: linear-gradient(160deg, rgba(92, 181, 168, .12), rgba(16, 22, 20, .88) 58%); border-color: rgba(92, 181, 168, .24); }
+.tone-violet { background: linear-gradient(160deg, rgba(52, 199, 123, .09), rgba(15, 22, 19, .88) 58%); border-color: var(--border-strong); }
+.tone-love { background: linear-gradient(160deg, rgba(199, 217, 108, .10), rgba(15, 22, 19, .88) 58%); border-color: rgba(199, 217, 108, .26); }
 
 /* reveal: slabs rise up into place */
 .reveal { opacity: 0; transform: perspective(1100px) rotateX(14deg) translateY(30px); }
 .reveal.in { opacity: 1; transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateZ(var(--lift)); transition: opacity 600ms var(--ease), transform 700ms var(--ease); }
 
 /* =====================================================================
-   ★ TSLIL - the most important dashboard: first, full width, always shown
+   Partner card - calm translucent green / lemon glass (no neon)
    ===================================================================== */
-.love-hero { padding: var(--s6); border-radius: var(--r-xl); overflow: visible;
-  background: radial-gradient(700px 320px at 100% 0%, rgba(255, 79, 154, .32), transparent 60%),
-              radial-gradient(600px 300px at 0% 100%, rgba(155, 59, 255, .28), transparent 60%),
-              linear-gradient(160deg, rgba(52, 18, 48, .92), rgba(18, 12, 34, .94));
-  border: 1px solid rgba(255, 79, 154, .38);
-  box-shadow: var(--depth-2), 0 0 0 1px rgba(255, 79, 154, .08), 0 40px 100px -40px rgba(255, 79, 154, .55); }
-.love-hero.tilting { box-shadow: var(--depth-2), 0 60px 120px -40px rgba(255, 79, 154, .7); }
-.love-top { display: flex; align-items: center; gap: var(--s5); flex-wrap: wrap; margin-bottom: var(--s5); }
-.heart3d { position: relative; width: 78px; height: 78px; flex: none; transform-style: preserve-3d; perspective: 400px; }
-.heart3d .core { position: absolute; inset: 10px; border-radius: 50%; display: grid; place-items: center; font-size: 30px;
-  background: radial-gradient(circle at 32% 28%, #ffd0e6 0%, #ff6fb0 22%, #e8318a 55%, #7a1aa8 100%);
-  box-shadow: 0 16px 34px -8px rgba(255, 79, 154, .95), inset -6px -10px 18px rgba(60, 0, 60, .5), inset 4px 6px 10px rgba(255,255,255,.35);
-  animation: beat 2.4s ease-in-out infinite; }
-.heart3d .ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255, 138, 192, .55); transform: rotateX(70deg); animation: ring 6s linear infinite; }
-.heart3d .ring.r2 { inset: -6px; border-color: rgba(180, 107, 255, .45); animation-duration: 9s; animation-direction: reverse; transform: rotateY(70deg); }
-@keyframes beat { 0%, 100% { transform: translateZ(10px) scale(1); } 12% { transform: translateZ(14px) scale(1.08); } 24% { transform: translateZ(10px) scale(1); } 36% { transform: translateZ(12px) scale(1.05); } }
-@keyframes ring { from { transform: rotateX(70deg) rotateZ(0); } to { transform: rotateX(70deg) rotateZ(360deg); } }
-.r2 { animation-name: ring2 !important; }
-@keyframes ring2 { from { transform: rotateY(70deg) rotateZ(0); } to { transform: rotateY(70deg) rotateZ(360deg); } }
+.love-hero { padding: var(--s5); border-radius: var(--r-xl); overflow: visible;
+  background: radial-gradient(620px 260px at 100% 0%, rgba(199, 217, 108, .10), transparent 64%),
+              radial-gradient(520px 240px at 0% 100%, rgba(52, 199, 123, .09), transparent 62%),
+              linear-gradient(155deg, rgba(28, 42, 36, .74), rgba(14, 20, 18, .90));
+  border: 1px solid rgba(199, 217, 108, .26);
+  box-shadow: var(--depth-2); }
+.love-hero.tilting { box-shadow: var(--depth-2), 0 18px 40px -20px rgba(0,0,0,.7); }
+.love-top { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
+.heart3d { position: relative; width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
+.heart3d .core { position: relative; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; font-size: 20px; color: #0e1c13;
+  background: linear-gradient(145deg, rgba(199, 217, 108, .85), rgba(52, 199, 123, .75));
+  border: 1px solid rgba(235, 250, 195, .38);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 16px -8px rgba(0,0,0,.6); }
+.heart3d .ring { display: none; }
 .love-name { min-width: 0; flex: 1; }
-.love-name h2 { margin: 0; font-size: var(--fs-3xl); font-weight: 900; letter-spacing: -.03em; line-height: 1;
-  background: linear-gradient(180deg, #fff 30%, #ffc2df); -webkit-background-clip: text; background-clip: text; color: transparent;
-  text-shadow: 0 10px 30px rgba(255, 79, 154, .35); }
-.love-name .meta { margin-top: 6px; }
-.love-state { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: var(--r-pill); font-family: var(--font-head); font-weight: 700; font-size: var(--fs-sm);
-  background: rgba(46, 230, 166, .12); border: 1px solid rgba(46, 230, 166, .4); color: #b5ffe2; }
-.love-state.waiting { background: rgba(255, 79, 154, .18); border-color: rgba(255, 79, 154, .6); color: #ffd3e7; box-shadow: 0 0 24px -4px rgba(255, 79, 154, .7); animation: glow 2s ease-in-out infinite; }
-@keyframes glow { 50% { box-shadow: 0 0 34px 0 rgba(255, 79, 154, .9); } }
+.love-name h2 { margin: 0; font-size: var(--fs-3xl); font-weight: 700; letter-spacing: -.01em; line-height: 1.05; color: var(--text); }
+.love-name .meta { margin-top: 4px; }
+.love-state { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: var(--r-pill); font-family: var(--font-head); font-weight: 600; font-size: var(--fs-xs);
+  background: rgba(52, 199, 123, .13); border: 1px solid rgba(52, 199, 123, .34); color: #ccf5df; }
+.love-state.waiting { background: rgba(199, 217, 108, .16); border-color: rgba(199, 217, 108, .45); color: #eef7bd; }
 .love-actions { display: flex; gap: var(--s2); align-items: center; }
-.love-reply { display: grid; grid-template-columns: 1fr auto; gap: var(--s4); align-items: center; margin-bottom: var(--s5); padding: var(--s4) var(--s5); border-radius: var(--r-lg);
-  background: linear-gradient(135deg, rgba(255, 79, 154, .22), rgba(155, 59, 255, .14)); border: 1px solid rgba(255, 79, 154, .45);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 14px 30px -18px rgba(255, 79, 154, .9); transform: translateZ(20px); }
-.love-reply b { font-family: var(--font-head); font-size: var(--fs-lg); }
+.love-reply { display: grid; grid-template-columns: 1fr auto; gap: var(--s3); align-items: center; margin-bottom: var(--s4); padding: var(--s3) var(--s4); border-radius: var(--r-lg);
+  background: linear-gradient(145deg, rgba(199, 217, 108, .11), rgba(24, 38, 32, .65)); border: 1px solid rgba(199, 217, 108, .32);
+  box-shadow: inset 0 1px 0 rgba(235, 250, 195, .14); }
+.love-reply b { font-family: var(--font-head); font-size: var(--fs-md); color: #eef7bd; }
 .love-reply .quote { margin-top: 4px; color: var(--text-2); }
-.love-reply .sugg { margin-top: 10px; padding: 10px 14px; border-radius: var(--r-md); background: rgba(0,0,0,.28); border-inline-start: 3px solid var(--love); }
-.love-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); transform-style: preserve-3d; }
-.love-tile { position: relative; padding: var(--s4); border-radius: var(--r-lg); background: rgba(10, 6, 20, .5); border: 1px solid rgba(255, 255, 255, .1);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 26px -14px rgba(0,0,0,.9); transform: translateZ(12px); }
-.love-tile h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--s3); font-family: var(--font-head); font-size: var(--fs-md); font-weight: 700; }
+.love-reply .sugg { margin-top: 8px; padding: 8px 12px; border-radius: var(--r-md); background: rgba(0,0,0,.22); border-inline-start: 3px solid var(--love); }
+.love-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.love-tile { position: relative; padding: var(--s3) var(--s4); border-radius: var(--r-lg); background: rgba(10, 16, 14, .48); border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(215, 245, 232, .06); }
+.love-tile h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--s2); font-family: var(--font-head); font-size: var(--fs-sm); font-weight: 700; color: var(--text); }
 .love-tile h4 .badge { height: 20px; min-width: 20px; }
 .love-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .love-checks li { transition: opacity var(--t-med), transform var(--t-med); }
 .love-list.leaving { opacity: 0; transform: translateX(-24px); transition: opacity var(--t-med), transform var(--t-med); }
 .spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.love-checks li.leaving { opacity: 0; transform: translateX(-24px) rotateY(-20deg); }
-.love-checks label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 8px 10px; border-radius: var(--r-md); background: rgba(255,255,255,.035);
-  border: 1px solid transparent; transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
-.love-checks label:hover { background: rgba(255, 79, 154, .1); border-color: rgba(255, 79, 154, .3); transform: translateX(-3px); }
+.love-checks li.leaving { opacity: 0; transform: translateX(-24px); }
+.love-checks label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; padding: 7px 10px; border-radius: var(--r-md); background: rgba(215, 245, 232, .035);
+  border: 1px solid transparent; transition: background var(--t-fast), border-color var(--t-fast); }
+.love-checks label:hover { background: rgba(199, 217, 108, .09); border-color: rgba(199, 217, 108, .28); }
 .love-checks .due { display: block; font-size: var(--fs-xs); color: var(--love-2); }
 .love-list + .love-list { margin-top: var(--s3); padding-top: var(--s3); border-top: 1px dashed var(--border); }
-.love-list .l-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-weight: 600; }
+.love-list .l-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-weight: 600; }
 .list-items { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.list-items li { padding: 4px 10px; border-radius: var(--r-pill); font-size: var(--fs-sm); background: rgba(255, 79, 154, .12); border: 1px solid rgba(255, 79, 154, .25);
-  box-shadow: 0 2px 0 rgba(0,0,0,.3); }
-.love-learned { margin-top: var(--s4); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.love-learned .chip { height: auto; min-height: 26px; padding: 4px 10px; white-space: normal; }
-.love-warn { margin-top: var(--s3); font-size: var(--fs-sm); color: var(--warn); }
-.love-empty { color: var(--text-3); font-size: var(--fs-sm); padding: 6px 2px; }
+.list-items li { padding: 3px 10px; border-radius: var(--r-pill); font-size: var(--fs-sm); background: rgba(52, 199, 123, .10); border: 1px solid var(--border-strong); color: var(--text); }
+.love-learned { margin-top: var(--s3); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.love-learned .chip { height: auto; min-height: 26px; padding: 3px 10px; white-space: normal; }
+.love-warn { margin-top: var(--s2); font-size: var(--fs-sm); color: var(--warn); }
+.love-empty { color: var(--text-3); font-size: var(--fs-sm); padding: 4px 2px; }
 
 /* ---------- tasks ---------- */
 .task-add { display: grid; grid-template-columns: 1fr 210px auto; gap: var(--s2); margin-bottom: var(--s3); }
@@ -409,7 +392,7 @@ main { max-width: 1320px; margin: 0 auto; padding: var(--s6) max(16px, 3vw) 120p
 .lp-title { width: 100%; font-size: var(--fs-xs); color: var(--text-3); }
 
 /* ---------- memory ---------- */
-.neon-line { height: 2px; margin-bottom: var(--s6); border-radius: 2px; background: var(--grad-brand); box-shadow: 0 0 20px rgba(217, 70, 239, .8); opacity: .7; }
+.neon-line { height: 1px; margin-bottom: var(--s6); border-radius: 1px; background: linear-gradient(90deg, transparent, var(--border-strong), transparent); opacity: .9; }
 .mem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); align-items: start; }
 .q-list { display: flex; flex-direction: column; gap: var(--s3); }
 .q { padding: var(--s3); border-radius: var(--r-md); background: rgba(0,0,0,.22); border: 1px solid var(--border); }
@@ -461,31 +444,47 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
   .status, #range { display: none; }
 }
 @media (max-width: 640px) {
-  :root { --fs-3xl: 32px; }
-  main { padding: var(--s4) 16px 110px; }
-  .topbar { padding: 10px 16px; }
+  :root { --fs-3xl: 28px; --fs-2xl: 22px; }
+  html, body { max-width: 100vw; overflow-x: hidden; }
+  main { padding: var(--s3) 12px calc(92px + env(safe-area-inset-bottom)); max-width: 100%; overflow-x: hidden; }
+  .topbar { padding: 8px 12px; gap: 8px; }
   .brand small { display: none; }
+  .brand { font-size: var(--fs-md); gap: 8px; min-width: 0; }
+  .btn-settings { width: 44px; min-height: 44px; padding: 0; flex: none; }
+  .btn-settings .lbl { display: none; }
+  #refreshAll { min-height: 44px; padding: 0 12px; font-size: var(--fs-xs); }
   .love-hero { padding: var(--s4); border-radius: var(--r-lg); }
   .love-top { gap: var(--s3); }
-  .heart3d { width: 60px; height: 60px; }
-  .heart3d .core { font-size: 22px; }
-  .love-actions { width: 100%; justify-content: space-between; }
+  .heart3d { width: 52px; height: 52px; }
+  .heart3d .core { font-size: 20px; }
+  .love-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
   .love-grid { grid-template-columns: 1fr; }
-  .love-reply { grid-template-columns: 1fr; }
-  .task-add { grid-template-columns: 1fr auto; }
-  .task-add input[type=datetime-local] { grid-column: 1 / -1; grid-row: 2; }
-  .mem-add { grid-template-columns: 1fr auto; }
-  .mem-add select { grid-column: 1 / -1; }
+  .love-reply { grid-template-columns: 1fr; padding: var(--s3); }
+  .ask-row { flex-direction: column; }
+  .ask-send { width: 100%; min-height: 44px; }
+  .ask-opts .select { width: 100%; }
+  .task-add { grid-template-columns: 1fr; }
+  .task-add .btn { width: 100%; min-height: 44px; }
+  .task { grid-template-columns: auto 1fr auto; gap: 8px; }
+  .task .countdown { grid-column: 2 / -1; justify-self: start; }
+  .mem-add { grid-template-columns: 1fr; }
+  .mem-add select, .mem-add button { width: 100%; min-height: 44px; }
   .cards { grid-template-columns: 1fr; }
-  .tabbar { display: flex; position: fixed; inset-inline: 10px; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; height: 60px; border-radius: 20px; padding: 6px;
-    background: rgba(18, 17, 36, .9); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border-strong); box-shadow: 0 20px 40px -10px rgba(0,0,0,.9); }
-  .tabbar a { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 14px;
-    color: var(--text-2); text-decoration: none; font-size: 11px; font-weight: 600; }
-  .tabbar a span { font-size: 18px; line-height: 1; }
+  .card, .card-pad, .chats-panel, .ask { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .btn, .select, .field { min-height: 44px; }
+  .seg button { min-height: 40px; }
+  .chat-row { gap: 6px; }
+  .event-row { grid-template-columns: 70px 1fr auto; gap: 8px; }
+  .tabbar { display: flex; position: fixed; inset-inline: 8px; bottom: max(8px, env(safe-area-inset-bottom)); z-index: 30; height: 64px; border-radius: 18px; padding: 4px; gap: 2px;
+    background: rgba(16, 22, 20, .92); backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    border: 1px solid var(--border-strong); box-shadow: 0 1px 0 rgba(210,255,232,.14) inset, 0 12px 32px -10px rgba(0,0,0,.75); }
+  .tabbar a, .tabbar button { position: relative; flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 14px; border: 0; background: none;
+    color: var(--text-2); text-decoration: none; font-family: var(--font-head); font-size: 11px; font-weight: 600; cursor: pointer; padding: 2px 0; }
+  .tabbar a span, .tabbar button span { font-size: 17px; line-height: 1; }
   .tabbar a.is-love { color: var(--love-2); }
-  .tabbar a:active { background: var(--surface-2); }
-  .tabbar a .badge { position: absolute; top: 2px; inset-inline-end: 18%; height: 16px; min-width: 16px; font-size: 10px; padding: 0 4px; }
-  .toast { bottom: 84px; }
+  .tabbar a:active, .tabbar button:active { background: var(--surface-2); color: var(--brand); }
+  .tabbar a .badge, .tabbar button .badge { position: absolute; top: 3px; inset-inline-end: 14%; height: 16px; min-width: 16px; font-size: 10px; padding: 0 4px; }
+  .toast { bottom: 86px; max-width: calc(100vw - 24px); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -494,30 +493,46 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 </style>
 </head>
 <body>
-<!-- First run: link this computer to WhatsApp with a pairing code (no QR, no browser window). -->
-<div id="linkOverlay" class="hidden" style="position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:rgba(4,4,10,.93);backdrop-filter:blur(8px);padding:16px">
+<!-- First run: link this computer to WhatsApp. QR code first; an 8-character code for whoever cannot scan. -->
+<div id="linkOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="linkTitle" style="position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:auto;background:rgba(4,4,10,.93);backdrop-filter:blur(8px);padding:16px">
   <div class="card card-pad" style="width:min(520px,96vw);text-align:center">
-    <h2 style="margin:0 0 6px">חיבור לוואטסאפ</h2>
-    <div id="linkStep1">
-      <p class="meta" style="margin:0 0 14px">התוכנה מתחברת לוואטסאפ שלך כ"מכשיר מקושר" וקוראת בלבד. היא לא שולחת הודעות. הכול נשמר במחשב הזה.</p>
-      <form id="linkForm" class="row" style="gap:8px;justify-content:center;flex-wrap:wrap">
-        <input class="field" id="linkPhone" inputmode="tel" autocomplete="off" dir="ltr" placeholder="מספר הטלפון שלך, למשל 0501234567" style="flex:1 1 240px;text-align:center">
-        <button class="btn btn-primary" type="submit" id="linkBtn">קבל קוד</button>
-      </form>
-      <div class="meta" id="linkMsg" style="margin-top:10px;min-height:1.4em"></div>
+    <h2 id="linkTitle" style="margin:0 0 6px">חיבור לוואטסאפ</h2>
+    <div id="linkStepQr">
+      <p class="meta" style="margin:0 0 12px">התוכנה מתחברת לוואטסאפ שלך כ"מכשיר מקושר" וקוראת בלבד. היא לא שולחת הודעות. הכול נשמר במחשב הזה.</p>
+      <div class="link-qr" id="linkQr" role="img" aria-label="קוד QR לקישור וואטסאפ"></div>
+      <div class="meta" id="linkQrMsg" role="status" style="margin:8px 0;min-height:1.4em"></div>
+      <button class="btn btn-primary hidden" type="button" id="linkQrStart" style="margin-bottom:10px">הצג קוד QR</button>
+      <ol class="meta link-steps">
+        <li>פתח את <b>וואטסאפ</b> בטלפון (לא את המצלמה הרגילה).</li>
+        <li>הגדרות (או ⋮) › מכשירים מקושרים › קישור מכשיר.</li>
+        <li>כוון את הטלפון לקוד שעל המסך.</li>
+      </ol>
+      <button class="btn btn-ghost btn-sm" type="button" id="linkUseCode">לא מצליח לסרוק? קישור עם מספר טלפון</button>
     </div>
-    <div id="linkStep2" class="hidden">
-      <div style="font:700 40px/1.2 ui-monospace,Consolas,monospace;letter-spacing:6px;margin:14px 0" dir="ltr" id="linkCode"></div>
-      <ol class="meta" style="text-align:right;margin:0 0 12px;padding-inline-start:22px;line-height:1.9">
+    <div id="linkStepPhone" class="hidden">
+      <p class="meta" style="margin:0 0 14px">בחר מדינה והקלד את מספר הטלפון של חשבון הוואטסאפ שלך. תקבל קוד של 8 תווים להקלדה בטלפון.</p>
+      <form id="linkForm" class="row" style="gap:8px;justify-content:center;flex-wrap:wrap">
+        <select class="select" id="linkCountry" aria-label="מדינה" style="flex:1 1 170px;min-width:0"></select>
+        <input class="field" id="linkPhone" type="tel" autocomplete="off" dir="ltr" aria-label="מספר טלפון" aria-describedby="linkMsg" placeholder="050-123-4567" style="flex:1 1 190px;min-width:0;text-align:center">
+        <button class="btn btn-primary" type="submit" id="linkBtn" style="flex:1 1 100%">קבל קוד</button>
+      </form>
+      <div class="meta" id="linkMsg" role="status" style="margin:10px 0;min-height:1.4em"></div>
+      <button class="btn btn-ghost btn-sm" type="button" data-link-qr>חזרה לקוד QR</button>
+    </div>
+    <div id="linkStepCode" class="hidden">
+      <div style="font:700 40px/1.2 ui-monospace,Consolas,monospace;letter-spacing:6px;margin:14px 0 4px" dir="ltr" id="linkCode"></div>
+      <p class="meta" style="margin:0 0 12px">עבור המספר <b dir="ltr" id="linkFor"></b></p>
+      <ol class="meta link-steps">
         <li>פתח את וואטסאפ בטלפון.</li>
         <li>הגדרות (או ⋮) › מכשירים מקושרים › קישור מכשיר.</li>
         <li>לחץ "קישור באמצעות מספר טלפון במקום זאת".</li>
         <li>הקלד את הקוד שמופיע כאן.</li>
       </ol>
       <button class="btn btn-ghost btn-sm" type="button" id="linkAgain">קוד חדש / מספר אחר</button>
-      <div class="meta" style="margin-top:8px">הקוד תקף לזמן קצר. ממתין לאישור מהטלפון…</div>
+      <button class="btn btn-ghost btn-sm" type="button" data-link-qr>חזרה לקוד QR</button>
+      <div class="meta" style="margin-top:8px">הקוד תקף לזמן קצר. ממתין לאישור מהטלפון… חזרה לקוד QR מבטלת אותו.</div>
     </div>
-    <div id="linkStep3" class="hidden">
+    <div id="linkStepDone" class="hidden">
       <div style="font-size:44px;margin:8px 0">✓</div>
       <p style="margin:0 0 6px"><b>מחובר.</b> מוריד את היסטוריית השיחות מהטלפון.</p>
       <p class="meta" id="linkHistory" style="margin:0 0 6px"></p>
@@ -533,17 +548,17 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 <div class="banner hidden" id="versionBanner"><b>הבוט רץ עם גרסה ישנה.</b> הפעל אותו מחדש (restart-bot.bat) כדי שהעדכונים יעבדו.</div>
 <header class="topbar">
   <div class="brand">
-    <div class="brand-mark"><i></i></div>
+    <div class="brand-mark"><img src="/public/brand-mark.png" alt="סיכומי וואטסאפ" width="34" height="34" onerror="this.remove();this.parentElement.innerHTML='<i></i>'"></div>
     <div>סיכומים<small>וואטסאפ · סיכומים · משימות</small></div>
   </div>
   <nav class="nav" aria-label="ניווט">
-    <a href="#loveBlock" class="is-love hidden" data-love-nav>💗 בן/בת זוג</a>
-    <a href="#todayBlock">היום</a>
-    <a href="#tasks">משימות</a>
-    <a href="#eventsBlock">אירועים</a>
-    <a href="#cardsBlock">שיחות</a>
-    <a href="#galleryBlock">גלריה</a>
-    <a href="#memoryBlock">שאלות<span class="badge badge-new hidden" data-q-count></span></a>
+    <a href="#loveBlock" class="is-love hidden" data-love-nav><img class="wb-icon" src="/public/icons/nav-partner.svg" alt="" aria-hidden="true">בן/בת זוג</a>
+    <a href="#todayBlock"><img class="wb-icon" src="/public/icons/nav-today.svg" alt="" aria-hidden="true">היום</a>
+    <a href="#tasks"><img class="wb-icon" src="/public/icons/sec-tasks.svg" alt="" aria-hidden="true">משימות</a>
+    <a href="#eventsBlock"><img class="wb-icon" src="/public/icons/nav-events.svg" alt="" aria-hidden="true">אירועים</a>
+    <a href="#cardsBlock"><img class="wb-icon" src="/public/icons/nav-chats.svg" alt="" aria-hidden="true">שיחות</a>
+    <a href="#galleryBlock"><img class="wb-icon" src="/public/icons/sec-gallery.svg" alt="" aria-hidden="true">גלריה</a>
+    <a href="#memoryBlock"><img class="wb-icon" src="/public/icons/nav-memory.svg" alt="" aria-hidden="true">שאלות<span class="badge badge-new hidden" data-q-count></span></a>
   </nav>
   <div class="spacer"></div>
   <div class="status" id="status"></div>
@@ -552,11 +567,16 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
     <option value="72">3 ימים</option>
     <option value="168">שבוע</option>
   </select>
-  <button class="btn btn-ghost btn-icon" id="openSettings" type="button" title="הגדרות">⚙</button>
-  <button class="btn btn-primary" id="refreshAll">סכם הכל</button>
+  <button class="btn btn-settings" id="openSettings" type="button" title="הגדרות" aria-label="הגדרות">
+    <img class="wb-icon" src="/public/icons/nav-settings.svg" alt="" aria-hidden="true">
+    <span class="lbl">הגדרות</span>
+  </button>
+  <button class="btn btn-primary" id="refreshAll"><img class="wb-icon" src="/public/icons/act-refresh.svg" alt="" aria-hidden="true">סכם הכל</button>
 </header>
 
 <main>
+  <!-- Read only: which engine and models work now, also on a phone, where the status chips of the top bar are hidden. -->
+  <div class="row hidden" id="engineLine" role="status" aria-label="המודלים הפעילים" style="flex-wrap:wrap;gap:6px;min-width:0"></div>
   <!-- ★ 1. Partner card - the most important dashboard. Always first, full width, never replaced by an error. -->
   <section class="block" id="loveBlock">
     <article class="card love-hero tilt" id="love" data-tilt="3"><div class="skeleton">טוען...</div></article>
@@ -564,13 +584,13 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 
   <!-- care trackers: medicines, baby meals, pets, plants (public/care.js) -->
   <section class="block" id="careBlock">
-    <div class="block-head"><h2 class="h-section"><span class="sec-ico">💊</span>מעקבים</h2><button class="btn btn-ghost btn-sm" type="button" data-open-settings="care">+ מעקב חדש</button></div>
+    <div class="block-head"><h2 class="h-section"><span class="sec-ico"><img class="wb-icon" src="/public/icons/sec-care.svg" alt="" aria-hidden="true"></span>מעקבים</h2><button class="btn btn-ghost btn-sm" type="button" data-open-settings="care"><img class="wb-icon" src="/public/icons/act-add.svg" alt="" aria-hidden="true">מעקב חדש</button></div>
     <div class="care-grid" id="care"><div class="skeleton">טוען...</div></div>
   </section>
 
   <!-- 2. today: tasks, unknown numbers, events that need action -->
   <section class="block" id="todayBlock">
-    <div class="block-head"><h2 class="h-section is-hot"><span class="sec-ico">⚡</span>היום</h2><span class="meta" id="todayLabel"></span></div>
+    <div class="block-head"><h2 class="h-section is-hot"><span class="sec-ico"><img class="wb-icon" src="/public/icons/nav-today.svg" alt="" aria-hidden="true"></span>היום</h2><span class="meta" id="todayLabel"></span></div>
     <div class="bento">
       <article class="card card-pad tasks-card span-12" id="tasks"><div class="skeleton">טוען משימות...</div></article>
       <article class="card card-pad span-6 tilt" id="unknown"><div class="skeleton">בודק פניות ממספרים לא שמורים...</div></article>
@@ -580,11 +600,11 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 
   <!-- 3. ask -->
   <section class="block">
-    <div class="block-head"><h2 class="h-section"><span class="sec-ico">✨</span>שאל שאלה</h2></div>
+    <div class="block-head"><h2 class="h-section"><span class="sec-ico"><img class="wb-icon" src="/public/icons/sec-ask.svg" alt="" aria-hidden="true"></span>שאל שאלה</h2></div>
     <div class="card ask tone-violet">
       <div class="ask-row">
         <input type="text" class="field ask-input" id="askInput" placeholder="למשל: מה סוכם בקבוצת המשפחה השבוע? מתי הפגישה עם דני?">
-        <button class="btn btn-primary ask-send" id="askBtn">שאל</button>
+        <button class="btn btn-primary ask-send" id="askBtn"><img class="wb-icon" src="/public/icons/act-search.svg" alt="" aria-hidden="true">שאל</button>
       </div>
       <div class="ask-opts">
         <span class="meta">חפש ב:</span>
@@ -603,7 +623,7 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
   <!-- 4. upcoming events -->
   <section class="block" id="eventsBlock">
     <div class="block-head">
-      <h2 class="h-section"><span class="sec-ico">🗓</span>אירועים קרובים · 14 יום</h2>
+      <h2 class="h-section"><span class="sec-ico"><img class="wb-icon" src="/public/icons/nav-events.svg" alt="" aria-hidden="true"></span>אירועים קרובים · 14 יום</h2>
       <span id="calStatus"></span>
     </div>
     <div class="events-wrap" id="events"><div class="skeleton">טוען...</div></div>
@@ -611,13 +631,13 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 
   <!-- 5. my chats -->
   <section class="block" id="cardsBlock">
-    <div class="block-head"><h2 class="h-section"><span class="sec-ico">💬</span>השיחות שלי</h2><span class="meta">רק השיחות המסומנות ✓</span></div>
+    <div class="block-head"><h2 class="h-section"><span class="sec-ico"><img class="wb-icon" src="/public/icons/nav-chats.svg" alt="" aria-hidden="true"></span>השיחות שלי</h2><span class="meta">רק השיחות המסומנות</span></div>
     <div class="cards" id="cards"></div>
   </section>
 
   <!-- 6. gallery -->
   <section class="block" id="galleryBlock">
-    <div class="block-head"><h2 class="h-section"><span class="sec-ico">🖼</span>גלריה</h2><span class="meta">פרסומות מסוננות ולא נשמרות</span></div>
+    <div class="block-head"><h2 class="h-section"><span class="sec-ico"><img class="wb-icon" src="/public/icons/sec-gallery.svg" alt="" aria-hidden="true"></span>גלריה</h2><span class="meta">פרסומות מסוננות ולא נשמרות</span></div>
     <div class="gallery-bar">
       <div class="seg" id="galleryKind">
         <button data-gkind="people">אנשים</button>
@@ -632,8 +652,8 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 
   <!-- 7. all chats (marked / not marked) - at the bottom -->
   <section class="block" id="chatsBlock">
-    <div class="block-head"><h2 class="h-section"><span class="sec-ico">☰</span>כל השיחות</h2>
-      <span class="side-hint">✓ = בדשבורד ובסיכום של 20:00 · שם = פתיחת סיכום · האייקונים = מה הבוט קורא</span></div>
+    <div class="block-head"><h2 class="h-section"><span class="sec-ico"><img class="wb-icon" src="/public/icons/sec-all-chats.svg" alt="" aria-hidden="true"></span>כל השיחות</h2>
+      <span class="side-hint">סימון = בדשבורד ובסיכום של 20:00 · שם = פתיחת סיכום · אייקונים = מה הבוט קורא</span></div>
     <div class="card chats-panel">
       <div class="chats-tools">
         <input type="search" class="field" id="search" placeholder="חיפוש שיחה...">
@@ -641,7 +661,7 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
           <button data-filter="selected">מסומנים</button>
           <button data-filter="all">כל הצ׳אטים</button>
         </div>
-        <button class="btn btn-ghost btn-icon" data-sync-chats title="טען מחדש את כל הצ׳אטים והקבוצות מוואטסאפ">⟳</button>
+        <button class="btn btn-ghost btn-icon" data-sync-chats title="טען מחדש מוואטסאפ את הצ׳אטים, הקבוצות ושמות אנשי הקשר" aria-label="סנכרן שיחות ושמות"><img class="wb-icon" src="/public/icons/act-refresh.svg" alt="" aria-hidden="true"></button>
       </div>
       <div class="chat-list" id="chatList"><div class="skeleton">טוען...</div></div>
     </div>
@@ -651,7 +671,7 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
   <section class="block" id="memoryBlock">
     <div class="neon-line"></div>
     <div class="block-head">
-      <h2 class="h-section is-hot"><span class="sec-ico">🧠</span>הבוט לומד אותך · שאלות היום</h2>
+      <h2 class="h-section is-hot"><span class="sec-ico"><img class="wb-icon" src="/public/icons/nav-memory.svg" alt="" aria-hidden="true"></span>הבוט לומד אותך · שאלות היום</h2>
       <div class="row"><span class="meta" id="memMeta"></span><button class="btn btn-sm" id="genQuestions">שאל אותי עכשיו</button></div>
     </div>
     <div class="mem-grid">
@@ -662,15 +682,16 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 </main>
 
 <nav class="tabbar" aria-label="ניווט מהיר">
-  <a href="#loveBlock" class="is-love hidden" data-love-nav><span>💗</span>זוגיות</a>
-  <a href="#todayBlock"><span>⚡</span>היום</a>
-  <a href="#eventsBlock"><span>🗓</span>אירועים</a>
-  <a href="#chatsBlock"><span>💬</span>שיחות</a>
-  <a href="#memoryBlock"><span>🧠</span>שאלות<span class="badge badge-new hidden" data-q-count></span></a>
+  <a href="#loveBlock" class="is-love hidden" data-love-nav><img class="wb-icon" src="/public/icons/nav-partner.svg" alt="" aria-hidden="true">זוגיות</a>
+  <a href="#todayBlock"><img class="wb-icon" src="/public/icons/nav-today.svg" alt="" aria-hidden="true">היום</a>
+  <a href="#eventsBlock"><img class="wb-icon" src="/public/icons/nav-events.svg" alt="" aria-hidden="true">אירועים</a>
+  <a href="#chatsBlock"><img class="wb-icon" src="/public/icons/nav-chats.svg" alt="" aria-hidden="true">שיחות</a>
+  <a href="#memoryBlock"><img class="wb-icon" src="/public/icons/nav-memory.svg" alt="" aria-hidden="true">שאלות<span class="badge badge-new hidden" data-q-count></span></a>
+  <button type="button" data-open-settings="partner" aria-label="הגדרות"><img class="wb-icon" src="/public/icons/nav-settings.svg" alt="" aria-hidden="true">הגדרות</button>
 </nav>
 
 <dialog class="modal" id="editDialog">
-  <div class="card-head"><h3 class="h-card">השלמת פרטי אירוע</h3><button class="btn btn-ghost btn-icon" type="button" data-close-dialog title="סגור">✕</button></div>
+  <div class="card-head"><h3 class="h-card">השלמת פרטי אירוע</h3><button class="btn btn-ghost btn-icon" type="button" data-close-dialog title="סגור" aria-label="סגור"><img class="wb-icon" src="/public/icons/act-close.svg" alt="" aria-hidden="true"></button></div>
   <form class="edit-form" id="editForm" data-edit-form="">
     <label class="lbl full">כותרת<input class="field" name="title" required></label>
     <label class="lbl wide">תאריך<input class="field" type="date" name="date" required></label>
@@ -678,15 +699,26 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
     <label class="lbl">שעת סיום<input class="field" type="time" name="end_time"></label>
     <label class="lbl full">מיקום<input class="field" name="location" placeholder="כתובת / מקום"></label>
     <label class="lbl full">פרטים<input class="field" name="notes" placeholder="מה להביא, עם מי..."></label>
-    <div class="edit-actions"><button class="btn btn-primary" type="submit">שמור</button>
-      <a class="btn" id="editGcal" target="_blank" rel="noopener noreferrer">➕ הוסף ליומן</a>
+    <div class="edit-actions"><button class="btn btn-primary" type="submit"><img class="wb-icon" src="/public/icons/act-check.svg" alt="" aria-hidden="true">שמור</button>
+      <a class="btn" id="editGcal" target="_blank" rel="noopener noreferrer"><img class="wb-icon" src="/public/icons/act-add.svg" alt="" aria-hidden="true">הוסף ליומן</a>
       <span class="meta" id="edit-msg"></span></div>
   </form>
 </dialog>
 
+<dialog class="modal" id="dotDialog" aria-labelledby="dotTitle">
+  <div class="card-head"><h3 class="h-card" id="dotTitle">העבר לדוט · תצוגה מקדימה</h3><button class="btn btn-ghost btn-icon" type="button" data-close-dialog title="סגור" aria-label="סגור"><img class="wb-icon" src="/public/icons/act-close.svg" alt="" aria-hidden="true"></button></div>
+  <p class="meta" style="margin:0 0 10px">אין חיבור ישיר אוטומטי לדוט מהאפליקציה הזו. בדוק את הסיכום הסופי שלמטה ואז העתק או שתף אותו ידנית.</p>
+  <textarea class="field" id="dotPreview" rows="10" readonly style="width:100%;font-size:13.5px;line-height:1.5"></textarea>
+  <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px">
+    <button class="btn btn-primary" type="button" id="dotCopy"><img class="wb-icon" src="/public/icons/act-copy.svg" alt="" aria-hidden="true">העתק סיכום</button>
+    <button class="btn hidden" type="button" id="dotShare"><img class="wb-icon" src="/public/icons/act-dot.svg" alt="" aria-hidden="true">שתף…</button>
+    <span class="meta" id="dotMsg" role="status"></span>
+  </div>
+</dialog>
+
 <dialog class="modal lightbox" id="lightbox">
   <div class="card-head" style="margin-bottom:8px"><span class="meta" id="lbMeta"></span>
-    <div class="row"><button class="btn btn-ghost btn-sm" id="lbOpenChat">לשיחה</button><button class="btn btn-ghost btn-icon" type="button" data-close-lightbox title="סגור">✕</button></div></div>
+    <div class="row"><button class="btn btn-ghost btn-sm" id="lbOpenChat">לשיחה</button><button class="btn btn-ghost btn-icon" type="button" data-close-lightbox title="סגור" aria-label="סגור"><img class="wb-icon" src="/public/icons/act-close.svg" alt="" aria-hidden="true"></button></div></div>
   <img id="lbImg" alt="">
   <div class="lb-text" id="lbText"></div>
 </dialog>
@@ -695,10 +727,14 @@ dialog.modal::backdrop { background: rgba(4, 4, 10, .65); backdrop-filter: blur(
 <aside class="drawer" id="drawer" aria-label="סיכום שיחה"></aside>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="/public/phone.js"></script>
 <script>
 /* ===================== helpers ===================== */
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const wbIcon = (name, alt = '') => `<img class="wb-icon" src="/public/icons/${name}.svg" alt="${esc(alt)}"${alt ? '' : ' aria-hidden="true"'}>`;
+window.wbIcon = wbIcon;
+const emptyState = (text, extra = '') => `<div class="empty"${extra}><img src="/public/empty-bubble.png" alt="" width="48" height="48" style="display:block;margin:0 auto 8px;opacity:.85" aria-hidden="true">${text}</div>`;
 const TZ = 'Asia/Jerusalem';
 let toastTimer = null;
 function toast(text, bad = false) {
@@ -728,21 +764,22 @@ const relLabel = (dateStr) => {
   if (d === 2) return 'מחרתיים';
   return `בעוד ${d} ימים`;
 };
-// What the bot reads per chat - each option is its own ✓ (empty = not listening).
+// What the bot reads per chat - each option is its own check (empty = not listening).
 const FLAGS = [
-  { key: 'text', label: 'מלל', ico: '💬' },
-  { key: 'voice', label: 'הקלטות', ico: '🎙' },
-  { key: 'images', label: 'תמונות', ico: '🖼' },
-  { key: 'links', label: 'קישורים', ico: '🔗' },
+  { key: 'text', label: 'מלל', ico: wbIcon('nav-chats', 'מלל') },
+  { key: 'voice', label: 'הקלטות', ico: wbIcon('act-mic', 'הקלטות') },
+  { key: 'images', label: 'תמונות', ico: wbIcon('act-image', 'תמונות') },
+  { key: 'links', label: 'קישורים', ico: wbIcon('act-file', 'קישורים') },
 ];
 const flagsOf = (c) => new Set(String(c.listen_mode || '').split(',').filter(Boolean));
 const isListening = (c) => flagsOf(c).size > 0;
-const listenTags = (c) => { const f = flagsOf(c); return f.size ? FLAGS.filter((x) => f.has(x.key)).map((x) => x.ico).join(' ') : '🔇'; };
+const listenTags = (c) => { const f = flagsOf(c); return f.size ? FLAGS.filter((x) => f.has(x.key)).map((x) => x.ico).join(' ') : wbIcon('act-close', 'לא מאזין'); };
 // A chat without a name is shown the way WhatsApp shows it: the phone number, e.g. +972 50-123-4567.
 function chatLabel(c) {
   const isJid = (s) => /@(s\.whatsapp\.net|c\.us|lid|g\.us)$/.test(String(s || ''));
   if (c.name && !isJid(c.name)) return c.name; // older rows may hold the technical id in place of a name
   if (c.is_group) return 'קבוצה ללא שם';
+  if (c.chat_type === 'unknown') return 'שיחה מסוג לא ודאי';
   const id = String(c.chat_id || '');
   if (!id.endsWith('@s.whatsapp.net') && !id.endsWith('@c.us')) return 'מספר לא ידוע';
   const d = id.split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -753,11 +790,12 @@ function chatLabel(c) {
 function flagChips(c, where) {
   const f = flagsOf(c);
   return FLAGS.map((x) => `<label class="flag"><input type="checkbox" data-flag="${x.key}" data-flag-rowid="${c.rowid}" ${f.has(x.key) ? 'checked' : ''}>${x.label}</label>`).join('') +
-    (where === 'side' ? `<label class="flag" title="בצ׳אט שלא סימנת נשמר בארכיון רק הטקסט. כאן אפשר לשמור גם את התמונות עצמן, למשך 30 יום, ואז הן נמחקות"><input type="checkbox" data-archive-images="${c.rowid}" ${c.archive_images ? 'checked' : ''}>🗄️ שמור תמונות בארכיון (30 יום)</label>` : '') +
-    (where === 'side' && !c.is_group ? `<button class="btn btn-ghost btn-sm" data-love-set="${c.rowid}">💛 בן/בת הזוג שלי</button>` : '');
+    (where === 'side' ? `<label class="flag" title="בצ׳אט שלא סימנת נשמר בארכיון רק הטקסט. כאן אפשר לשמור גם את התמונות עצמן, למשך 30 יום, ואז הן נמחקות"><input type="checkbox" data-archive-images="${c.rowid}" ${c.archive_images ? 'checked' : ''}>${wbIcon('act-image')} שמור תמונות בארכיון (30 יום)</label>` : '') +
+    (where === 'side' && !c.is_group && c.chat_type !== 'unknown' ?`<button class="btn btn-ghost btn-sm" data-love-set="${c.rowid}">${wbIcon('nav-partner')} בן/בת הזוג שלי</button>` : '');
 }
+const chatIcon = (c) => wbIcon(c.is_group ? 'act-group' : c.chat_type === 'unknown' ? 'nav-chats' : 'act-person');
 const openListen = new Set();
-const UI_VERSION = 12; // must match SERVER_VERSION in web.js
+const UI_VERSION = 17; // must match SERVER_VERSION in web.js
 let chatFilter = (() => { try { return localStorage.getItem('chatFilter') || 'all'; } catch { return 'all'; } })();
 function showOldVersion() { $('#versionBanner').classList.remove('hidden'); }
 async function checkVersion() {
@@ -804,6 +842,16 @@ document.addEventListener('click', (e) => {
   }
   if (!e.target.closest('.menu')) closeMenus();
 });
+
+/* ===================== active models (read only) ===================== */
+async function loadEngineLine() {
+  const a = (await api('/api/models')).active;
+  if (!a) return;
+  const chip = (label, value) => `<span class="chip" style="height:auto;min-height:26px;white-space:normal;max-width:100%;overflow-wrap:anywhere">${label}: <bdi>${esc(value)}</bdi></span>`;
+  const kb = a.context ? ` · ${Math.round(a.context / 1024)}K` : '';
+  $('#engineLine').innerHTML = chip('מנוע', a.engine) + chip('מודל ראשי', a.main ? `${a.main}${kb}` : 'לא נבחר') + chip('מודל סוכן', a.agent || 'לא נבחר');
+  $('#engineLine').classList.remove('hidden');
+}
 
 /* ===================== status bar ===================== */
 async function loadStatus() {
@@ -855,7 +903,7 @@ function renderChatList() {
     <div class="chat-item ${c.is_unknown ? 'is-unknown' : ''}">
       <div class="chat-row ${c.rowid === currentRowid ? 'is-current' : ''} ${isListening(c) ? '' : 'is-off'}">
         <input type="checkbox" class="check" data-rowid="${c.rowid}" ${c.selected ? 'checked' : ''} title="הצג בדשבורד ובסיכום היומי">
-        <button class="chat-name" data-open="${c.rowid}" title="פתח סיכום">${c.is_group ? '👥' : '👤'} ${esc(chatLabel(c))}</button>
+        <button class="chat-name" data-open="${c.rowid}" title="פתח סיכום">${chatIcon(c)} ${esc(chatLabel(c))}</button>
         ${c.recent_count ? `<span class="badge ${isListening(c) ? 'badge-new' : ''}" title="הודעות ב-24 שעות">${c.recent_count}</span>` : ''}
         <button class="btn btn-ghost btn-sm gear ${openListen.has(c.rowid) ? 'on' : ''}" data-listen-toggle="${c.rowid}" title="מה הבוט קורא בשיחה הזו">
           <span class="listen-tags">${listenTags(c)}</span></button>
@@ -873,20 +921,20 @@ function renderCard(c, { expanded = false, inDrawer = false } = {}) {
   <article class="card chat-card ${expanded ? 'is-open' : ''} ${c.recent_count && isListening(c) ? 'is-active' : ''}" id="${inDrawer ? 'dcard' : 'card'}-${c.rowid}" data-card="${c.rowid}">
     <div class="cc-head" data-toggle-card="${c.rowid}">
       <div class="cc-title">
-        <h3 class="h-card">${c.is_group ? '👥' : '👤'} ${esc(chatLabel(c))}</h3>
-        <div class="meta">${c.event_prefix ? `<span class="chip chip-brand" style="height:20px">עבודה · ${esc(c.event_prefix)}</span> ` : ''}${updated ? `עודכן ${ago(updated)}` : 'עוד לא סוכם'}${isFull ? ' · סיכום מורחב' : ''}${isListening(c) ? '' : ' · 🔇 לא מאזין'}</div>
+        <h3 class="h-card">${chatIcon(c)} ${esc(chatLabel(c))}</h3>
+        <div class="meta">${c.event_prefix ? `<span class="chip chip-brand" style="height:20px">עבודה · ${esc(c.event_prefix)}</span> ` : ''}${updated ? `עודכן ${ago(updated)}` : 'עוד לא סוכם'}${isFull ? ' · סיכום מורחב' : ''}${isListening(c) ? '' : ' · לא מאזין'}</div>
       </div>
       ${c.recent_count ? `<span class="badge ${isListening(c) ? 'badge-new' : ''}" title="הודעות ב-24 שעות">${c.recent_count}</span>` : ''}
       <div class="menu-wrap">
-        <button class="btn btn-ghost btn-icon" data-menu-toggle title="עוד">⋯</button>
+        <button class="btn btn-ghost btn-icon" data-menu-toggle title="עוד" aria-label="עוד פעולות">⋯</button>
         <div class="menu">
-          <button data-msgs="${c.rowid}">💬 הצג הודעות</button>
-          <button data-profile="${c.rowid}">👥 הכר את המשתתפים</button>
-          <button data-learn="${c.rowid}">🧠 למד את אופי השיחה</button>
-          <button data-chat="${c.rowid}">🤖 צ'אט עם הבוט והערות</button>
-          <button data-sum-short="${c.rowid}">↻ רענן סיכום קצר</button>
-          <button data-backfill="${c.rowid}">⤓ טען היסטוריה מוואטסאפ</button>
-          ${inDrawer && !c.selected ? `<hr><button data-select-add="${c.rowid}">✓ הוסף לדשבורד</button>` : ''}
+          <button data-msgs="${c.rowid}">${wbIcon('nav-chats')} הצג הודעות</button>
+          <button data-profile="${c.rowid}">${wbIcon('act-group')} הכר את המשתתפים</button>
+          <button data-learn="${c.rowid}">${wbIcon('nav-memory')} עדכן את הזיכרון</button>
+          <button data-chat="${c.rowid}">${wbIcon('sec-ask')} צ'אט עם הבוט והערות</button>
+          <button data-sum-short="${c.rowid}">${wbIcon('act-refresh')} רענן סיכום קצר</button>
+          <button data-backfill="${c.rowid}">${wbIcon('act-file')} טען היסטוריה מוואטסאפ</button>
+          ${inDrawer && !c.selected ? `<hr><button data-select-add="${c.rowid}">${wbIcon('act-check')} הוסף לדשבורד</button>` : ''}
         </div>
       </div>
     </div>
@@ -896,19 +944,18 @@ function renderCard(c, { expanded = false, inDrawer = false } = {}) {
     <div class="collapse"><div class="collapse-inner"><div class="cc-body">
       <div class="summary-text">${c.summary ? esc(c.summary.content) : '<span class="meta">אין עדיין סיכום.</span>'}</div>
       <div class="meta">${c.summary ? `${c.summary.message_count} הודעות · ${fmtTime(c.summary.created_at)}` : ''}</div>
-      ${c.group_profile ? `<div class="character" data-character="${c.rowid}"><b>🧠 אופי השיחה</b>${c.group_profile_at ? ` <span class="meta">· נלמד ${ago(c.group_profile_at)}</span>` : ''}
-${esc(c.group_profile)}</div>` : ''}
       <div class="row" style="flex-wrap:wrap;gap:6px"><span class="meta">הבוט קורא:</span>${flagChips(c, 'card')}</div>
-      <label class="flag" title="השיחה הזו לא נשלחת לאף מודל בענן - רק למודל במחשב שלך"><input type="checkbox" data-local-only="${c.rowid}" ${c.local_only ? 'checked' : ''}>🔒 רק במחשב (בלי ענן)</label>
+      <label class="flag" title="השיחה הזו לא נשלחת לאף מודל בענן - רק למודל במחשב שלך"><input type="checkbox" data-local-only="${c.rowid}" ${c.local_only ? 'checked' : ''}>${wbIcon('act-local')} רק במחשב (בלי ענן)</label>
       <form class="row work-form" data-work-form="${c.rowid}" style="flex-wrap:wrap;gap:6px">
         <span class="meta">צ׳אט עבודה - שם בכל אירוע:</span>
-        <input class="field" name="prefix" value="${esc(c.event_prefix || '')}" placeholder="למשל: שמשון" style="flex:0 1 140px;min-height:32px">
-        <button class="btn btn-sm" type="submit">${c.event_prefix ? '⟳ נתח עבודות' : 'שמור'}</button>
+        <input class="field" name="prefix" value="${esc(c.event_prefix || '')}" placeholder="למשל: עבודה" style="flex:0 1 140px;min-height:32px">
+        <button class="btn btn-sm" type="submit">${c.event_prefix ? 'נתח עבודות' : 'שמור'}</button>
         <span class="meta" data-work-msg></span>
       </form>
       <div class="cc-actions">
-        <button class="btn btn-primary" data-sum-full="${c.rowid}">סכם בהרחבה</button>
-        <button class="btn" data-msgs="${c.rowid}">הודעות</button>
+        <button class="btn btn-primary" data-sum-full="${c.rowid}">${wbIcon('act-play')} סכם בהרחבה</button>
+        <button class="btn" data-msgs="${c.rowid}">${wbIcon('nav-chats')} הודעות</button>
+        ${c.summary ? `<button class="btn btn-ghost" type="button" data-dot-send="${c.rowid}" title="תצוגה מקדימה לפני העתקה או שיתוף לדוט">${wbIcon('act-dot')} העבר לדוט</button>` : ''}
       </div>
       <div class="subpanel hidden" id="${inDrawer ? 'd' : ''}msgs-${c.rowid}"></div>
       <div class="subpanel hidden" id="${inDrawer ? 'd' : ''}profile-${c.rowid}"></div>
@@ -934,7 +981,7 @@ function renderCards() {
   const open = new Set([...document.querySelectorAll('#cards .chat-card.is-open')].map((el) => Number(el.dataset.card)));
   $('#cards').innerHTML = selected.length
     ? selected.map((c) => renderCard(c, { expanded: open.has(c.rowid) })).join('')
-    : '<div class="empty">סמן ✓ ליד שיחות בסרגל הצד כדי לראות כאן את הסיכום שלהן.</div>';
+    : emptyState('סמן שיחות ברשימת "כל השיחות" כדי לראות כאן את הסיכום שלהן.');
 }
 
 // Scope helper: the card may live on the dashboard or in the drawer.
@@ -973,7 +1020,7 @@ async function openChat(rowid) {
     try { c.summary = (await api(`/api/chats/${rowid}/summary`)).summary; } catch { /* ignore */ }
   }
   $('#drawer').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:8px">
-      <span class="meta">סיכום שיחה</span><button class="btn btn-ghost btn-icon" data-close-drawer title="סגור">✕</button></div>` +
+      <span class="meta">סיכום שיחה</span><button class="btn btn-ghost btn-icon" data-close-drawer title="סגור" aria-label="סגור">${wbIcon('act-close')}</button></div>` +
     renderCard(c, { expanded: true, inDrawer: true });
   $('#drawer').classList.add('open');
   $('#scrim').classList.add('open');
@@ -984,14 +1031,29 @@ function closeDrawer() {
   $('#scrim').classList.remove('open');
 }
 
+const STAGE_LABELS = { blocks: 'מסכם פרקי זמן', parts: 'מסכם חלקי שיחה', merge: 'מאחד סיכומים', final: 'כותב סיכום סופי' };
 async function summarize(rowid, btn, detail = 'short') {
   const el = cardEl(rowid);
   const original = btn ? btn.textContent : '';
   if (btn) { btn.disabled = true; btn.textContent = detail === 'full' ? 'מסכם בהרחבה...' : 'מסכם...'; }
   const box = el && el.querySelector('.summary-text');
-  if (box && !btn) box.innerHTML = '<span class="meta">מסכם...</span>';
+  const drawProg = (p) => {
+    if (!box) return;
+    const lbl = STAGE_LABELS[p?.stage] || 'מסכם...';
+    const pct = p?.total > 1 ? Math.min(99, Math.round((Number(p.done || 0) / Number(p.total)) * 100)) : 0;
+    const count = p?.total > 1 ? ` (${Number(p.done || 0) + 1}/${p.total})` : '';
+    box.innerHTML = `<div class="sum-prog"><span class="meta">${esc(lbl)}${count}…</span>${p?.total > 1 ? `<div class="st-bar" style="margin:6px 0"><i style="width:${pct}%"></i></div>` : ''}<button class="btn btn-ghost btn-sm" type="button" data-sum-cancel="${rowid}">ביטול</button></div>`;
+  };
+  drawProg({ stage: 'final', done: 0, total: 1 });
+  const poller = setInterval(async () => {
+    try {
+      const st = await api(`/api/chats/${rowid}/summarize/status`);
+      if (st?.state === 'running') drawProg(st);
+    } catch { /* ignore transient poll failure */ }
+  }, 1000);
   try {
     const r = await api(`/api/chats/${rowid}/summarize`, { method: 'POST', body: JSON.stringify({ hours: Number($('#range').value), detail }) });
+    clearInterval(poller);
     const chat = chats.find((c) => c.rowid === rowid);
     if (chat) chat.summary = r.summary;
     if (!r.summary) {
@@ -1003,8 +1065,11 @@ async function summarize(rowid, btn, detail = 'short') {
       if (detail === 'full') toggleCard(rowid, true);
     }
   } catch (err) {
-    if (box) box.innerHTML = `<span class="error-text">שגיאה: ${esc(err.message)}</span>`;
+    clearInterval(poller);
+    const cancelled = /בוטל/.test(err.message);
+    if (box) box.innerHTML = `<div class="sum-err"><span class="${cancelled ? 'meta' : 'error-text'}">${esc(cancelled ? err.message : `שגיאה: ${err.message}`)}</span> <button class="btn btn-ghost btn-sm" type="button" data-sum-retry="${rowid}" data-sum-detail="${detail}">נסה שוב</button></div>`;
   } finally {
+    clearInterval(poller);
     if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = original; }
   }
 }
@@ -1080,30 +1145,19 @@ async function toggleMessages(rowid) {
 
 function renderProfileBox(rowid, r) {
   const box = part(rowid, 'profile');
-  const refreshBtn = `<button class="btn btn-sm" data-profile-refresh="${rowid}">↻ למד מחדש</button>`;
-  if (!r.members.length) {
-    box.innerHTML = `<div class="meta" style="margin-bottom:8px">עדיין לא נלמד כלום על הקבוצה הזו (הלמידה רצה אוטומטית בלילה).</div>${refreshBtn}`;
-    return;
-  }
-  const updatedTs = r.members.find((m) => m.updated_at)?.updated_at;
-  box.innerHTML = `<div class="meta" style="margin-bottom:6px">${updatedTs ? `עודכן ${ago(updatedTs)} · ` : ''}${r.members.length} משתתפים</div>` +
+  box.innerHTML = r.members.length ? `<div class="meta" style="margin-bottom:6px">${r.members.length} משתתפים</div>` +
     r.members.map((m) => `
-      <div class="member"><b>${esc(m.sender_name)}</b> <span class="meta">${m.count} הודעות · ${esc(m.first_seen)}–${esc(m.last_seen)}</span>
-        <div class="muted">${m.profile ? esc(m.profile) : '<span class="meta">מעט מדי הודעות לפרופיל.</span>'}</div></div>`).join('') +
-    `<div style="margin-top:8px">${refreshBtn}</div>`;
+      <div class="member"><b>${esc(m.sender_name)}</b> <span class="meta">${m.count} הודעות · ${esc(m.first_seen)}–${esc(m.last_seen)}</span> ${m.id ? kSwitch({ kind: 'contact', id: m.id, enabled: m.enabled }) : ''}
+        ${m.facts.map((f) => `<div class="muted">${esc(f)}</div>`).join('')}</div>`).join('') : '<div class="meta">עדיין אין משתתפים מזוהים בהודעות שנשמרו.</div>';
 }
 
 async function toggleProfile(rowid) {
   if (!showPanel(rowid, 'profile')) return;
-  const box = part(rowid, 'profile');
-  box.innerHTML = '<div class="meta">טוען...</div>';
-  try { renderProfileBox(rowid, await api(`/api/chats/${rowid}/profile`)); }
-  catch (err) { box.innerHTML = `<span class="error-text">שגיאה: ${esc(err.message)}</span>`; }
+  part(rowid, 'profile').innerHTML = '<div class="meta">טוען...</div>';
+  await loadProfile(rowid);
 }
-
-async function refreshProfile(rowid, btn) {
-  if (btn) { btn.disabled = true; btn.textContent = 'לומד...'; }
-  try { renderProfileBox(rowid, await api(`/api/chats/${rowid}/profile`, { method: 'POST', body: JSON.stringify({ hours: 0 }) })); }
+async function loadProfile(rowid) {
+  try { renderProfileBox(rowid, await api(`/api/chats/${rowid}/profile`)); }
   catch (err) { part(rowid, 'profile').innerHTML = `<span class="error-text">שגיאה: ${esc(err.message)}</span>`; }
 }
 
@@ -1208,6 +1262,13 @@ function loveCheckItem(text, extra = '') {
   return `<li><label><input type="checkbox" class="check" data-love-done="${esc(text)}"><span>${esc(text)}${extra}</span></label></li>`;
 }
 
+function safePartnerText(v) {
+  if (typeof v !== 'string') return '';
+  const t = v.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+  if (!t || /^(null|none|undefined|nil|n\/a|true|false|אין|ריק)[.!]?$/i.test(t)) return '';
+  return t;
+}
+
 function renderLove(r) {
   const box = $('#love');
   // The partner card is an optional module: it appears only after a chat was chosen with "💛 בן/בת הזוג שלי".
@@ -1219,44 +1280,53 @@ function renderLove(r) {
     return;
   }
   if (!r.stale_error) loveLast = r;
+  const male = Boolean(r.male);
+  const w = male
+    ? { waiting: 'הוא מחכה לתשובה', wants: 'מה הוא רוצה ממך', tasks: 'משימות ממנו', lists: 'רשימות שהוא שלח', learned: 'הבוט למד עליו' }
+    : { waiting: 'היא מחכה לתשובה', wants: 'מה היא רוצה ממך', tasks: 'משימות ממנה', lists: 'רשימות שהיא שלחה', learned: 'הבוט למד עליה' };
   const last = r.last_message;
-  const wants = r.wants || [];
-  const tasks = r.tasks || [];
-  const lists = r.lists || [];
-  const learned = r.learned || [];
+  const wants = (r.wants || []).map(safePartnerText).filter(Boolean);
+  const tasks = (r.tasks || []).map((t) => ({ ...t, text: safePartnerText(t?.text), due: safePartnerText(t?.due) })).filter((t) => t.text);
+  const lists = (r.lists || []).map((l) => ({ title: safePartnerText(l?.title) || 'רשימה', items: (l?.items || []).map(safePartnerText).filter(Boolean) })).filter((l) => l.items.length);
+  const learned = (r.learned || []).map(safePartnerText).filter(Boolean);
   const open = wants.length + tasks.length;
   const needs = Boolean(r.needs_reply);
+  const waitingCount = Number(r.waiting_count) || (needs ? 1 : 0);
+  const replyAbout = safePartnerText(r.reply_about);
+  const replyQuote = safePartnerText(r.reply_quote) || (last && !last.from_me ? safePartnerText(last.text) : '');
+  const replyAt = r.reply_at || (last && !last.from_me ? last.timestamp : null);
+  const suggested = safePartnerText(r.suggested_reply);
   box.innerHTML = `
     <div class="love-top">
-      <div class="heart3d" aria-hidden="true"><div class="ring"></div><div class="ring r2"></div><div class="core">💗</div></div>
+      <div class="heart3d" aria-hidden="true"><div class="core">${wbIcon('nav-partner')}</div></div>
       <div class="love-name">
-        <h2>${esc(r.chat_name || 'בן/בת הזוג')}</h2>
+        <h2>${esc(safePartnerText(r.chat_name) || (male ? 'בן הזוג' : 'בת הזוג'))}</h2>
         <div class="meta">${last ? `הודעה אחרונה ${ago(last.timestamp)} · ` : ''}${r.computed_at ? `נבדק ${ago(r.computed_at)}` : ''}</div>
       </div>
       <div class="love-actions">
-        <span class="love-state ${needs ? 'waiting' : ''}">${needs ? '↩ מחכה לתשובה ממך' : open ? `${open} דברים פתוחים` : '✓ הכל סגור'}</span>
-        <button class="btn btn-ghost btn-icon" data-love-refresh title="בדוק שוב">↻</button>
+        <span class="love-state ${needs ? 'waiting' : ''}">${needs ? `${wbIcon('act-reply')} מחכה לתשובה ממך${waitingCount > 1 ? ` (${waitingCount})` : ''}` : open ? `${open} דברים פתוחים` : `${wbIcon('act-check')} הכל סגור`}</span>
+        <button class="btn btn-ghost btn-icon" data-love-refresh title="בדוק שוב" aria-label="בדוק שוב">${wbIcon('act-refresh')}</button>
         ${r.chat_rowid ? `<button class="btn btn-sm btn-love" data-open="${r.chat_rowid}">לשיחה</button>` : ''}
       </div>
     </div>
     ${needs ? `<div class="love-reply"><div>
-        <b>היא מחכה לתשובה${r.reply_about ? `: ${esc(r.reply_about)}` : ''}</b>
-        ${last && !last.from_me ? `<div class="quote">"${esc(last.text)}" · ${ago(last.timestamp)}</div>` : ''}
-        ${r.suggested_reply ? `<div class="sugg"><span class="meta">הצעה לתשובה:</span><br><span data-reply-text>${esc(r.suggested_reply)}</span></div>` : ''}
-      </div>${r.suggested_reply ? '<button class="btn btn-sm" data-copy-reply>📋 העתק</button>' : ''}</div>` : ''}
+        <b>${w.waiting}${replyAbout ? `: ${esc(replyAbout)}` : ''}</b>
+        ${replyQuote ? `<div class="quote">"${esc(replyQuote)}"${replyAt ? ` · ${ago(replyAt)}` : ''}</div>` : ''}
+        ${suggested ? `<div class="sugg"><span class="meta">הצעה לתשובה:</span><br><span data-reply-text>${esc(suggested)}</span></div>` : ''}
+      </div>${suggested ? `<button class="btn btn-sm" data-copy-reply>${wbIcon('act-copy')} העתק</button>` : ''}</div>` : ''}
     <div class="love-grid">
-      <div class="love-tile"><h4>💝 מה היא רוצה ממך ${wants.length ? `<span class="badge badge-new">${wants.length}</span>` : ''}<span class="meta" style="margin-inline-start:auto">✓ = ביצעתי</span></h4>
-        ${wants.length ? `<ul class="love-checks">${wants.map((w) => loveCheckItem(w)).join('')}</ul>` : '<div class="love-empty">✓ אין בקשות פתוחות</div>'}</div>
-      <div class="love-tile"><h4>✅ משימות ממנה ${tasks.length ? `<span class="badge badge-new">${tasks.length}</span>` : ''}</h4>
-        ${tasks.length ? `<ul class="love-checks">${tasks.map((t) => loveCheckItem(t.text, t.due ? `<span class="due">${esc(t.due)}${t.due_time ? ` · ${esc(t.due_time)}` : ''}</span>` : '')).join('')}</ul>` : '<div class="love-empty">✓ אין משימות</div>'}</div>
-      <div class="love-tile lists"><h4>📋 רשימות שהיא שלחה ${lists.length ? `<span class="badge">${lists.length}</span>` : ''}</h4>
+      <div class="love-tile"><h4>${wbIcon('partner-wants')} ${w.wants} ${wants.length ? `<span class="badge badge-new">${wants.length}</span>` : ''}<span class="meta" style="margin-inline-start:auto">בוצע</span></h4>
+        ${wants.length ? `<ul class="love-checks">${wants.map((x) => loveCheckItem(x)).join('')}</ul>` : `<div class="love-empty">${wbIcon('act-check')} אין בקשות פתוחות</div>`}</div>
+      <div class="love-tile"><h4>${wbIcon('partner-tasks')} ${w.tasks} ${tasks.length ? `<span class="badge badge-new">${tasks.length}</span>` : ''}</h4>
+        ${tasks.length ? `<ul class="love-checks">${tasks.map((t) => loveCheckItem(t.text, t.due ? `<span class="due">${esc(t.due)}${t.due_time ? ` · ${esc(t.due_time)}` : ''}</span>` : '')).join('')}</ul>` : `<div class="love-empty">${wbIcon('act-check')} אין משימות</div>`}</div>
+      <div class="love-tile lists"><h4>${wbIcon('partner-lists')} ${w.lists} ${lists.length ? `<span class="badge">${lists.length}</span>` : ''}</h4>
         ${lists.length ? lists.map((l) => `<div class="love-list"><div class="l-head"><span>${esc(l.title)} <span class="meta">· ${l.items.length}</span></span>
             <label class="flag" title="סיימתי עם הרשימה - להסתיר"><input type="checkbox" data-love-done="${esc(`רשימה: ${l.title}`)}">סיימתי</label></div>
           <ul class="list-items">${l.items.map((it) => `<li>${esc(it)}</li>`).join('')}</ul></div>`).join('') : '<div class="love-empty">אין רשימות פתוחות</div>'}</div>
     </div>
-    ${learned.length ? `<div class="love-learned"><span class="meta">🧠 הבוט למד עליה:</span>${learned.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
-    ${r.stale_error ? `<div class="love-warn">⚠ ${esc(r.stale_error)}</div>` : ''}
-    ${r.parse_error ? `<div class="love-warn">⚠ ${esc(r.parse_error)} - נסה ↻</div>` : ''}`;
+    ${learned.length ? `<div class="love-learned"><span class="meta">${wbIcon('nav-memory')} ${w.learned}:</span>${learned.map((x) => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
+    ${r.stale_error ? `<div class="love-warn">${wbIcon('act-warning')} ${esc(r.stale_error)}</div>` : ''}
+    ${r.parse_error ? `<div class="love-warn">${wbIcon('act-warning')} ${esc(r.parse_error)} - נסה רענון</div>` : ''}`;
 }
 
 /* ===================== events ===================== */
@@ -1411,7 +1481,7 @@ async function loadGallery(more = false) {
   document.querySelectorAll('#galleryKind button').forEach((b) => { b.textContent = labels[b.dataset.gkind]; b.classList.toggle('on', b.dataset.gkind === galleryKind); });
   $('#gallery').innerHTML = galleryItems.length
     ? galleryItems.map((m, i) => `<button class="g-item" data-g="${i}" title="${esc(m.chat_name || '')}"><img loading="lazy" alt="" src="${mediaUrl(m.media_path)}"><span class="g-cap">${esc(m.chat_name || '')} · ${fmtTime(m.timestamp)}</span></button>`).join('')
-    : '<div class="empty" style="grid-column:1/-1">אין עדיין תמונות כאן. תמונות נשמרות מצ׳אטים שמסומן בהם "תמונות".</div>';
+    : emptyState('אין עדיין תמונות כאן. תמונות נשמרות מצ׳אטים שמסומן בהם "תמונות".', ' style="grid-column:1/-1"');
   $('#galleryMore').classList.toggle('hidden', r.items.length < 60);
 }
 function populateGalleryChats() {
@@ -1464,13 +1534,13 @@ function renderTasks() {
   const sorted = open.slice().sort((a, b) => (a.due_at || Infinity) - (b.due_at || Infinity) || b.id - a.id);
   const late = sorted.filter((t) => t.due_at && t.due_at < nowS).length;
   $('#tasks').innerHTML = `
-    <div class="card-head"><div class="ttl"><span class="orb">✓</span><h3 class="h-card">משימות</h3>
+    <div class="card-head"><div class="ttl"><span class="orb">${wbIcon('sec-tasks')}</span><h3 class="h-card">משימות</h3>
       ${open.length ? `<span class="badge badge-new">${open.length}</span>` : ''}${late ? `<span class="chip chip-danger">${late} באיחור</span>` : ''}</div>
-      <span class="meta">סמן ✓ כשסיימת</span></div>
+      <span class="meta">סמן כשסיימת</span></div>
     <form class="task-add" id="taskForm" autocomplete="off">
       <input class="field" name="text" placeholder="משימה חדשה..." maxlength="300">
       <input class="field" type="datetime-local" name="due" title="דדליין (לא חובה)">
-      <button class="btn btn-primary" type="submit">הוסף</button>
+      <button class="btn btn-primary" type="submit">${wbIcon('act-add')} הוסף</button>
     </form>
     ${sorted.length ? `<ul class="task-list">${sorted.map((t) => `
       <li class="task ${t.due_at && t.due_at < nowS ? 'is-late' : ''}" id="task-${t.id}">
@@ -1478,8 +1548,8 @@ function renderTasks() {
         <div style="min-width:0"><div class="t-text">${esc(t.text)}</div>
           <div class="t-meta">${[ORIGIN[t.origin] && t.chat_name ? `${ORIGIN[t.origin]} · ${esc(t.chat_name)}` : '', t.due_at ? `עד ${dueLabel(t.due_at)}` : ''].filter(Boolean).join(' · ')}</div></div>
         ${t.due_at ? `<span class="countdown" data-due="${t.due_at}"></span>` : '<span></span>'}
-        <button class="btn btn-ghost btn-icon t-x" data-task-dismiss="${t.id}" title="מחק">✕</button>
-      </li>`).join('')}</ul>` : '<div class="meta">אין משימות פתוחות 👌</div>'}
+        <button class="btn btn-ghost btn-icon t-x" data-task-dismiss="${t.id}" title="מחק" aria-label="מחק">${wbIcon('act-close')}</button>
+      </li>`).join('')}</ul>` : `<div class="meta">${wbIcon('act-check')} אין משימות פתוחות</div>`}
     ${suggested.length ? `<details class="suggest" ${tasksSuggestOpen ? 'open' : ''}><summary>זוהו בצ׳אטים <span class="badge">${suggested.length}</span> - להוסיף לרשימה?</summary>
       ${suggested.map((t) => `<div class="sug"><div style="min-width:0">${esc(t.text)}<div class="t-meta meta">${esc([ORIGIN[t.origin], t.chat_name].filter(Boolean).join(' · '))}${t.due_at ? ` · עד ${dueLabel(t.due_at)}` : ''}</div></div>
         <button class="btn btn-sm" data-task-add-sug="${t.id}">＋ הוסף</button>
@@ -1544,10 +1614,10 @@ async function loadUnknown(force = false) {
   }
   const waiting = r.people.filter((p) => p.needs_reply).length;
   box.innerHTML = `
-    <div class="card-head" style="margin-bottom:6px"><div class="ttl"><span class="orb ocean">☎</span><h3 class="h-card">מספרים לא שמורים</h3>
+    <div class="card-head" style="margin-bottom:6px"><div class="ttl"><span class="orb ocean">${wbIcon('sec-unknown')}</span><h3 class="h-card">מספרים לא שמורים</h3>
       ${waiting ? `<span class="badge badge-new" title="מחכים לתשובה">${waiting}</span>` : ''}</div>
       <div class="row"><span class="meta">${r.computed_at ? `נבדק ${ago(r.computed_at)}` : ''}</span>
-      <button class="btn btn-ghost btn-icon" data-unknown-refresh title="בדוק שוב">↻</button></div></div>
+      <button class="btn btn-ghost btn-icon" data-unknown-refresh title="בדוק שוב" aria-label="בדוק שוב">${wbIcon('act-refresh')}</button></div></div>
     ${r.people.length ? r.people.map((p) => `
       <div class="person">
         <div class="p-head"><b>${esc(p.name)}</b>${p.needs_reply ? '<span class="chip chip-brand">מחכה לתשובה</span>' : ''}
@@ -1561,9 +1631,43 @@ async function loadUnknown(force = false) {
 }
 
 /* ===================== memory: daily questions + what the bot knows ===================== */
-let memState = { questions: [], facts: [], groups: [] };
-const ABOUT = { person: '👤 אדם', group: '👥 קבוצה', word: '💬 מילה', action: '✅ פעולה', fact: '📌 עובדה', learned: '🧠 נלמד' };
-let peopleOpen = false;
+let memState = { questions: [], facts: [], person_facts: [], knowledge: { groups: [], contacts: [] }, legacy: [] };
+const ABOUT = { person: 'אדם', group: 'קבוצה', word: 'מילה', action: 'פעולה', fact: 'עובדה', learned: 'נלמד' };
+const ABOUT_ICON = { person: 'act-person', group: 'act-group', word: 'nav-chats', action: 'act-check', fact: 'act-file', learned: 'nav-memory' };
+const kOpen = new Set(); // which lists are open
+let kEdit = null; // the fact being corrected
+const kKey = (x) => `data-k-kind="${x.kind}" data-k-id="${esc(x.id)}"`;
+const kList = (key, title, n, body) => (n ? `<details class="suggest" style="margin-top:8px" ${kOpen.has(key) ? 'open' : ''} data-k-list="${key}" data-k-${key}><summary>${title} <span class="badge">${n}</span></summary>${body}</details>` : '');
+function factCard(f, x) { // x: the group or contact it belongs to; every change names it
+  if (kEdit === f.id) return `<form class="row" data-k-fix="${f.id}" ${kKey(x)} autocomplete="off" style="padding:8px 0"><input class="field" name="text" maxlength="300" value="${esc(f.text)}" aria-label="תיקון העובדה"><button class="btn btn-sm" type="submit">שמור</button><button class="btn btn-ghost btn-sm" type="button" data-k-edit="0">ביטול</button></form>`;
+  const from = f.provenance === 'user' ? 'לפי מה שכתבת' : `${esc(f.by)}${f.said_at ? ` · ${fmtTime(f.said_at)}` : ''}`;
+  return `<div class="fact"><span>${wbIcon(f.status === 'confirmed' ? 'act-check' : 'act-file')}</span><div class="f-main"><b>${esc(f.label)}:</b> ${esc(f.text)}
+      <div class="f-q">${from}${f.status === 'confirmed' ? ' · אושר' : ''}${f.original ? ` · נכתב במקור: ${esc(f.original)}` : ''}</div>
+      ${f.conflict ? '<div class="f-q error-text">סותר פריט אחר כאן. שניהם נשמרו עד שתכריע.</div>' : ''}</div>
+      <span class="row">${f.status === 'confirmed' ? '' : `<button class="btn btn-ghost btn-sm" data-k-confirm="${f.id}" ${kKey(x)}>נכון</button>`}<button class="btn btn-ghost btn-sm" data-k-edit="${f.id}">תקן</button><button class="btn btn-ghost btn-icon t-x" data-k-remove="${f.id}" ${kKey(x)} title="מחק מהזיכרון" aria-label="מחק מהזיכרון">${wbIcon('act-close')}</button></span></div>`;
+}
+const kSwitch = (x) => `<label class="flag"><input type="checkbox" data-k-on ${kKey(x)} ${x.enabled ? 'checked' : ''}>זיכרון</label>`;
+const kAdd = (x, hint) => `<form class="row" data-k-add ${kKey(x)} autocomplete="off"><input class="field" name="text" maxlength="300" placeholder="${hint}"><button class="btn btn-sm" type="submit">${wbIcon('act-add')} הוסף</button></form>`;
+function scopeCard(x) {
+  return `<div class="person-card"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><b>${esc(x.name)}</b>${kSwitch(x)}</div>
+    ${x.participants.length ? `<div class="meta">משתתפים: ${esc(x.participants.join(', '))}</div>` : ''}
+    ${x.facts.map((f) => factCard(f, x)).join('') || '<div class="meta">עדיין אין עובדות.</div>'}
+    ${x.enabled ? kAdd(x, 'עובדה שכדאי לזכור...') : '<div class="meta">כבוי: לא נוסף ולא בשימוש.</div>'}
+    <div class="row" style="margin-top:8px">${x.enabled ? `<button class="btn btn-ghost btn-sm" data-k-collect ${kKey(x)}>${wbIcon('act-refresh')} קרא עכשיו מה חדש</button>` : ''}
+      <button class="btn btn-ghost btn-sm" data-k-forget ${kKey(x)}>מחק הכול וכבה</button></div></div>`;
+}
+function scopeSection(kind, title, list) {
+  const used = list.filter((x) => x.enabled || x.facts.length); const rest = list.filter((x) => !used.includes(x));
+  return `<div data-k-section="${kind}" style="margin-top:12px"><div class="row"><span>${wbIcon(kind === 'group' ? 'act-group' : 'act-person')}</span><b>${title}</b><span class="badge">${used.length}</span></div>
+    ${used.map(scopeCard).join('') || '<div class="meta">הזיכרון כבוי לכולם.</div>'}
+    ${kList(`off-${kind}`, 'אפשר להפעיל', rest.length, rest.map((x) => `<div class="fact"><span>${wbIcon(kind === 'group' ? 'act-group' : 'act-person')}</span><div class="f-main">${esc(x.name)}</div>${kSwitch(x)}</div>`).join(''))}</div>`;
+}
+async function knowledgeCall(action, body, done) {
+  try { const r = await api(`/api/knowledge/${action}`, { method: 'POST', body: JSON.stringify(body) }); kEdit = null; toast(typeof done === 'function' ? done(r) : done); }
+  catch (err) { toast(err.message, true); }
+  await loadMemory();
+}
+const kNew = (r) => (r.added ? `✓ נוספו ${r.added} עובדות` : 'אין עובדות חדשות');
 async function loadMemory() {
   memState = await api('/api/memory');
   renderQuestions();
@@ -1574,7 +1678,7 @@ function renderQuestions() {
   const { questions, questions_hour: hour } = memState;
   $('#memMeta').textContent = `שאלות חדשות כל ערב ב-${hour ?? 21}:00 · גם בטלגרם (ענה בתגובה)`;
   $('#questions').innerHTML = `
-    <div class="card-head" style="margin-bottom:12px"><div class="ttl"><span class="orb">?</span><h3 class="h-card">שאלות היום</h3>
+    <div class="card-head" style="margin-bottom:12px"><div class="ttl"><span class="orb">${wbIcon('sec-ask')}</span><h3 class="h-card">שאלות היום</h3>
       ${questions.length ? `<span class="badge badge-new">${questions.length}</span>` : ''}</div></div>
     ${questions.length ? `<div class="q-list">${questions.map((q) => `
       <form class="q" data-q-form="${q.id}">
@@ -1589,34 +1693,29 @@ function renderQuestions() {
     : `<div class="done-all"><span class="orb mint">✓</span><b>אין שאלות פתוחות</b><div class="meta">כל ערב הבוט עובר על מה שנכתב היום ושואל אותך 3-4 שאלות קצרות - מי זה מי, מה פירוש מילה, מה דורש ממך פעולה. כל תשובה נשמרת ומשפרת את הסיכומים, האירועים והמשימות.</div></div>`}`;
 }
 function renderKnowledge() {
-  const { facts, groups } = memState;
+  const { facts, person_facts: about, knowledge: { groups, contacts }, legacy } = memState;
+  const known = [...groups, ...contacts].reduce((n, x) => n + x.facts.length, facts.length + about.length);
   const chatOptions = chats.filter((c) => isListening(c)).map((c) => `<option value="${c.rowid}">${esc(chatLabel(c))}</option>`).join('');
   $('#knowledge').innerHTML = `
-    <div class="card-head" style="margin-bottom:12px"><div class="ttl"><span class="orb mint">📚</span><h3 class="h-card">מה הבוט כבר יודע</h3>
-      <span class="badge">${facts.length + groups.length}</span></div></div>
+    <div class="card-head" style="margin-bottom:12px"><div class="ttl"><span class="orb mint">${wbIcon('nav-memory')}</span><h3 class="h-card">מה הבוט כבר יודע</h3>
+      <span class="badge">${known}</span></div></div>
     <form class="mem-add" id="factForm" autocomplete="off">
       <select class="select" name="rowid" title="על איזו שיחה (לא חובה)"><option value="">כללי</option>${chatOptions}</select>
       <input class="field" name="text" maxlength="600" placeholder='למד את הבוט, למשל: "דני" = האח של רותי'>
-      <button class="btn btn-sm" type="submit">＋ הוסף</button>
+      <button class="btn btn-sm" type="submit">${wbIcon('act-add')} הוסף</button>
     </form>
     <div class="facts" style="margin-top:8px">
-      ${facts.length ? facts.map((f) => `<div class="fact"><span>${ABOUT[f.about]?.split(' ')[0] || '•'}</span><div class="f-main">
+      ${facts.length || about.length ? [...facts, ...about].map((f) => `<div class="fact"><span>${wbIcon(ABOUT_ICON[f.about] || 'act-file')}</span><div class="f-main">
           ${f.chat_name ? `<span class="meta">${esc(f.chat_name)} · </span>` : ''}${f.subject ? `<b>${esc(f.subject)}:</b> ` : ''}${esc(f.answer)}
           ${f.question ? `<div class="f-q">שאלה: ${esc(f.question)}</div>` : ''}</div>
-          <button class="btn btn-ghost btn-icon t-x" data-fact-del="${f.id}" title="מחק מהזיכרון">✕</button></div>`).join('')
+          <button class="btn btn-ghost btn-icon t-x" data-fact-del="${f.id}" title="מחק מהזיכרון" aria-label="מחק מהזיכרון">${wbIcon('act-close')}</button></div>`).join('')
         : '<div class="meta" style="padding:8px 0">עדיין אין עובדות. ענה על שאלות או הוסף בעצמך.</div>'}
-      ${(memState.people || []).length ? `<details class="suggest" style="margin-top:8px" ${peopleOpen ? 'open' : ''} data-people-details><summary>אנשים - מה למדתי עליהם מכל השיחות <span class="badge">${memState.people.length}</span></summary>
-        ${memState.people.map((p) => `<div class="person-card"><div class="row" style="justify-content:space-between"><b>${esc(p.name || p.id)}</b>
-            <span class="row"><span class="meta">${p.message_count || 0} הודעות</span><button class="btn btn-ghost btn-sm" data-person-learn="${esc(p.id)}">🧠 למד</button></span></div>
-          ${p.profile ? `<div class="p-prof">${esc(p.profile)}</div>` : '<div class="meta">עוד לא נלמד (קורה בלילה, או לחץ 🧠 למד)</div>'}
-          ${p.facts.map((f) => `<div class="fact"><span>${ABOUT[f.about]?.split(' ')[0] || '•'}</span><div class="f-main">${esc(f.answer)}${f.question ? `<div class="f-q">שאלה: ${esc(f.question)}</div>` : ''}</div>
-            <button class="btn btn-ghost btn-icon t-x" data-fact-del="${f.id}" title="מחק מהזיכרון">✕</button></div>`).join('')}
-          <form class="row" data-person-fact="${esc(p.id)}" autocomplete="off"><input class="field" name="text" maxlength="600" placeholder="משהו שכדאי שהבוט יידע על ${esc(p.name || '')}..."><button class="btn btn-sm" type="submit">＋</button></form>
-        </div>`).join('')}</details>` : ''}
-      ${groups.length ? `<details class="suggest" style="margin-top:8px"><summary>אופי השיחות שנלמד <span class="badge">${groups.length}</span></summary>
-        ${groups.map((g) => `<div class="fact"><span>${g.is_group ? '👥' : '👤'}</span><div class="f-main"><b>${esc(g.name || '')}</b>
-          <div class="muted" style="white-space:pre-wrap">${esc(g.group_profile)}</div></div></div>`).join('')}</details>` : ''}
-    </div>`;
+    </div>
+    <div class="meta" style="margin-top:12px">זיכרון של קבוצות ואנשי קשר נשמר רק במחשב הזה, ורק למי שהפעלת. כל עובדה היא משפט שנכתב, עם הכותב והתאריך. הוא מצורף לסיכום רק כשהתשובה נכתבת במחשב ולא בענן.</div>
+    ${scopeSection('group', 'קבוצות', groups)}
+    ${scopeSection('contact', 'אנשי קשר', contacts)}
+    ${kList('legacy', 'פרופילים ישנים שלא אומתו', legacy.length, `<div class="meta">מודל כתב אותם בגרסאות קודמות. הם לא בשימוש ולא נמחקו. אם משהו מהם נכון, כתוב אותו כעובדה (אחרי שהפעלת שם זיכרון).</div>${legacy.map((p) => `<div class="person-card"><b>${wbIcon({ group: 'act-group', contact: 'act-person' }[p.kind] || 'act-file')} ${esc(p.name)}</b> <span class="meta">לא אומת</span>
+      <div class="p-prof">${esc(p.text)}</div>${p.id ? kAdd(p, 'מה מזה נכון?') : ''}</div>`).join('')}`)}`;
 }
 async function answerQuestion(form) {
   const answer = form.answer.value.trim();
@@ -1642,6 +1741,36 @@ function updateNavCounts() {
   const n = memState.questions?.length || 0;
   document.querySelectorAll('[data-q-count]').forEach((el) => { el.textContent = n; el.classList.toggle('hidden', !n); });
 }
+
+function openDotDialog(rowid) {
+  const c = chats.find((x) => x.rowid === rowid);
+  if (!c || !c.summary?.content) { toast('אין עדיין סיכום סופי להעברה', true); return; }
+  const when = c.summary.created_at ? fmtTime(c.summary.created_at) : '';
+  const text = `סיכום שיחה: ${chatLabel(c)}${when ? ` (${when})` : ''}\n\n${c.summary.content}`;
+  $('#dotPreview').value = text;
+  $('#dotMsg').textContent = '';
+  $('#dotShare').classList.toggle('hidden', typeof navigator.share !== 'function');
+  $('#dotDialog').showModal();
+}
+$('#dotCopy').addEventListener('click', async () => {
+  const text = $('#dotPreview').value;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('#dotMsg').textContent = '✓ הועתק. אפשר להדביק לדוט.';
+    toast('✓ הסיכום הועתק');
+  } catch {
+    $('#dotPreview').select();
+    $('#dotMsg').textContent = 'לא הצלחתי להעתיק אוטומטית — סמן והעתק ידנית (Ctrl+C).';
+  }
+});
+$('#dotShare').addEventListener('click', async () => {
+  try {
+    await navigator.share({ title: 'סיכום וואטסאפ', text: $('#dotPreview').value });
+    $('#dotMsg').textContent = '✓ נפתח תפריט השיתוף.';
+  } catch (err) {
+    if (err?.name !== 'AbortError') $('#dotMsg').textContent = `השיתוף לא הושלם: ${err.message}`;
+  }
+});
 
 /* ===================== wiring ===================== */
 document.addEventListener('change', async (e) => {
@@ -1670,6 +1799,13 @@ document.addEventListener('change', async (e) => {
     toast(ai.checked ? '🗄️ תמונות מהשיחה יישמרו בארכיון ל-30 יום' : 'התמונות מהשיחה לא יישמרו בארכיון');
     return;
   }
+  const mem = e.target.closest('input[data-k-on]');
+  if (mem) {
+    await knowledgeCall('scope', { kind: mem.dataset.kKind, id: mem.dataset.kId, enabled: mem.checked }, mem.checked ? '✓ הזיכרון הופעל. הקריאה בלילה, או בלחיצה על "קרא עכשיו"' : 'הזיכרון כבוי. העובדות נשמרו ולא בשימוש');
+    const box = /profile-(\d+)$/.exec(mem.closest('.subpanel')?.id || ''); // the switch is also in the participants list
+    if (box) loadProfile(Number(box[1]));
+    return;
+  }
   const flag = e.target.closest('input[data-flag]');
   if (flag) { setFlag(Number(flag.dataset.flagRowid), flag.dataset.flag, flag.checked); return; }
   const done = e.target.closest('input[data-task-done]');
@@ -1686,11 +1822,11 @@ document.addEventListener('submit', (e) => {
   if (e.target.dataset.workForm) { e.preventDefault(); saveWork(e.target); return; }
   if (e.target.dataset.qForm) { e.preventDefault(); answerQuestion(e.target); return; }
   if (e.target.id === 'factForm') { e.preventDefault(); addFact(e.target); return; }
-  if (e.target.dataset.personFact) {
+  if (e.target.dataset.kAdd !== undefined || e.target.dataset.kFix) {
     e.preventDefault();
     const f = e.target; const text = f.text.value.trim(); if (!text) return;
-    api(`/api/people/${encodeURIComponent(f.dataset.personFact)}/fact`, { method: 'POST', body: JSON.stringify({ text }) })
-      .then(() => { peopleOpen = true; toast('✓ נשמר בזיכרון של האדם'); return loadMemory(); }).catch((err) => toast(err.message, true));
+    if (f.dataset.kFix) knowledgeCall(`facts/${f.dataset.kFix}`, { kind: f.dataset.kKind, id: f.dataset.kId, text, confirm: true }, '✓ תוקן');
+    else knowledgeCall('facts', { kind: f.dataset.kKind, id: f.dataset.kId, text }, '✓ נשמר בזיכרון');
     return;
   }
   const form = e.target.closest('[data-edit-form]');
@@ -1708,9 +1844,15 @@ document.addEventListener('click', async (e) => {
   if (d.closeDrawer !== undefined) closeDrawer();
   if (d.sumFull) summarize(Number(d.sumFull), t, 'full');
   if (d.sumShort) { closeMenus(); summarize(Number(d.sumShort), null, 'short'); }
+  if (d.dotSend) openDotDialog(Number(d.dotSend));
+  if (d.sumCancel) {
+    t.disabled = true;
+    await api(`/api/chats/${d.sumCancel}/summarize/cancel`, { method: 'POST', body: '{}' }).catch(() => {});
+    toast('הסיכום בוטל');
+  }
+  if (d.sumRetry) summarize(Number(d.sumRetry), null, d.sumDetail || 'short');
   if (d.msgs) toggleMessages(Number(d.msgs));
   if (d.profile) toggleProfile(Number(d.profile));
-  if (d.profileRefresh) refreshProfile(Number(d.profileRefresh), t);
   if (d.chat) toggleChat(Number(d.chat));
   if (d.saveNotes) saveNotes(Number(d.saveNotes), t);
   if (d.qaSend) sendQa(Number(d.qaSend));
@@ -1724,15 +1866,17 @@ document.addEventListener('click', async (e) => {
   if (d.learn) {
     closeMenus();
     const rowid = Number(d.learn);
-    toast('לומד את אופי השיחה... (עד דקה)');
     const r = await api(`/api/chats/${rowid}/learn`, { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
     if (r.error) toast(r.error, true);
-    else { const c = chats.find((x) => x.rowid === rowid); if (c) { c.group_profile = r.group_profile; c.group_profile_at = Math.floor(Date.now() / 1000); } refreshCard(rowid); toggleCard(rowid, true); loadMemory(); toast('✓ נלמד'); }
+    else { loadMemory(); toast(kNew(r)); }
   }
-  if (d.personLearn) {
-    t.disabled = true; t.textContent = 'לומד...'; peopleOpen = true;
-    const r = await api(`/api/people/${encodeURIComponent(d.personLearn)}/learn`, { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
-    toast(r.error || '✓ נלמד מכל השיחות', Boolean(r.error)); loadMemory();
+  if (d.kConfirm) await knowledgeCall(`facts/${d.kConfirm}`, { kind: d.kKind, id: d.kId, confirm: true }, '✓ אושר');
+  if (d.kEdit) { kEdit = Number(d.kEdit) || null; renderKnowledge(); $('#knowledge').querySelector('[data-k-fix] input')?.focus(); }
+  if (d.kRemove) await knowledgeCall(`facts/${d.kRemove}`, { kind: d.kKind, id: d.kId, remove: true }, 'נמחק מהזיכרון');
+  if (d.kCollect !== undefined) { t.disabled = true; await knowledgeCall('collect', { kind: d.kKind, id: d.kId }, kNew); }
+  if (d.kForget !== undefined) {
+    if (!d.sure) { d.sure = '1'; t.textContent = 'למחוק את כל העובדות? לחץ שוב'; return; }
+    await knowledgeCall('forget', { kind: d.kKind, id: d.kId }, 'הזיכרון נמחק וכובה');
   }
   if (d.qSkip) { await api(`/api/memory/questions/${d.qSkip}`, { method: 'POST', body: JSON.stringify({ skip: true }) }); loadMemory(); }
   if (d.factDel) { await api(`/api/memory/facts/${d.factDel}/delete`, { method: 'POST', body: '{}' }); loadMemory(); toast('נמחק מהזיכרון'); }
@@ -1754,7 +1898,11 @@ document.addEventListener('click', async (e) => {
     try { await navigator.clipboard.writeText(text); toast('✓ הועתק - הדבק בוואטסאפ'); } catch { toast('לא הצלחתי להעתיק', true); }
   }
   if (d.edit) openEdit(Number(d.edit));
-  if (d.syncChats !== undefined) { t.disabled = true; try { await api('/api/chats/sync', { method: 'POST', body: '{}' }); await loadChats(); } finally { t.disabled = false; } }
+  if (d.syncChats !== undefined) {
+    t.disabled = true;
+    try { const r = await api('/api/chats/sync', { method: 'POST', body: '{}' }); await loadChats(); toast(contactSyncText(r), Boolean(r.contacts?.error)); }
+    catch (err) { toast(err.message, true); } finally { t.disabled = false; }
+  }
   if (d.backfill) {
     closeMenus();
     const r = await api(`/api/chats/${d.backfill}/backfill`, { method: 'POST', body: '{}' }).catch((err) => ({ error: err.message }));
@@ -1777,7 +1925,7 @@ document.addEventListener('click', async (e) => {
 });
 
 document.addEventListener('toggle', (e) => {
-  if (e.target.matches?.('[data-people-details]')) { peopleOpen = e.target.open; return; }
+  if (e.target.matches?.('[data-k-list]')) { kOpen[e.target.open ? 'add' : 'delete'](e.target.dataset.kList); return; }
   if (e.target.classList?.contains('suggest') && e.target.closest('#tasks')) tasksSuggestOpen = e.target.open;
 }, true);
 
@@ -1845,6 +1993,9 @@ loadUnknown().catch(() => {});
 loadGallery().catch(() => {});
 loadMemory().catch((err) => { $('#questions').innerHTML = `<span class="error-text">${esc(err.message)}</span>`; $('#knowledge').innerHTML = ''; });
 loadStatus();
+loadEngineLine().catch(() => {});
+$('#settingsDialog').addEventListener('close', () => loadEngineLine().catch(() => {}));
+setInterval(() => { if (!document.hidden) loadEngineLine().catch(() => {}); }, 5 * 60000);
 checkVersion();
 setInterval(tickCountdowns, 1000);
 setInterval(() => { loadTasks().catch(() => {}); }, 2 * 60000);
@@ -1853,43 +2004,132 @@ setInterval(() => { loadEvents().catch(() => {}); }, 60000);
 setInterval(() => { loadLove().catch(() => {}); }, 5 * 60000);
 setInterval(() => { if (!document.querySelector('#memoryBlock :focus')) loadMemory().catch(() => {}); }, 10 * 60000);
 
+// What "sync" really did, in counts. No names here.
+function contactSyncText(r) {
+  const c = r.contacts;
+  if (!c) return 'וואטסאפ עוד לא מחובר. נסה שוב בעוד רגע.';
+  if (c.error) return `הצ׳אטים סונכרנו, אבל שמות אנשי הקשר לא התקבלו: ${c.error}`;
+  if (!c.saved) return 'וואטסאפ לא שלח שמות שמורים. ודא שהטלפון דלוק ומחובר לאינטרנט, ונסה שוב.';
+  return `✓ סונכרן. ${c.saved} שמות שמורים ידועים${c.named ? `, ${c.named} שיחות קיבלו שם` : ''}`;
+}
+
 /* ===================== WhatsApp linking (first run) + settings ===================== */
+const LINK_STEPS = ['Qr', 'Phone', 'Code', 'Done'];
 let linkDismissed = false;
-function showLinkStep(n) { [1, 2, 3].forEach((i) => $('#linkStep' + i).classList.toggle('hidden', i !== n)); }
+let linkStep = 'Qr';
+let linkQrBusy = false; // a new QR code was asked for and is on its way
+let linkQrShown = null;
+function drawLinkQr(svg) {
+  if (linkQrShown === (svg || null)) return;
+  linkQrShown = svg || null;
+  $('#linkQr').innerHTML = svg || '';
+  $('#linkQr').classList.toggle('on', Boolean(svg));
+}
+function showLinkStep(step) {
+  linkStep = step;
+  for (const s of LINK_STEPS) $('#linkStep' + s).classList.toggle('hidden', s !== step);
+  if (step !== 'Qr') drawLinkQr(null); // the code does not stay in the page once it is off the screen
+}
+function linkProblemText(p) {
+  const why = p.code === 408 ? 'אין תשובה מוואטסאפ. בדוק את החיבור לאינטרנט' : 'וואטסאפ סוגר את החיבור לפני שמגיע קוד QR';
+  return `${why} (${p.code ? `שגיאה ${p.code}, ` : ''}ניסיון ${p.attempts}). ${p.retryInSec ? `מנסה שוב בעוד ${p.retryInSec} שניות.` : 'מנסה שוב…'}`;
+}
+async function pollLinkQr() {
+  const visible = () => linkStep === 'Qr' && !$('#linkOverlay').classList.contains('hidden');
+  if (!visible() || linkQrBusy) return;
+  let r = {}, status = 0;
+  try { const res = await fetch('/api/wa/qr', { cache: 'no-store' }); status = res.status; r = await res.json(); } catch { /* shown below */ }
+  if (!visible() || linkQrBusy) return;
+  const ok = status === 200;
+  drawLinkQr(ok ? r.svg : null);
+  $('#linkQrStart').classList.toggle('hidden', !(ok && (r.needsStart || r.problem)));
+  $('#linkQrStart').textContent = r.problem && !r.needsStart ? 'נסה שוב עכשיו' : 'הצג קוד QR';
+  $('#linkUseCode').classList.toggle('hidden', status === 403); // from a phone neither way is allowed
+  $('#linkQrMsg').textContent = !ok ? (r.error || 'אין תשובה מהתוכנה. מנסה שוב…')
+    : r.svg ? 'הקוד מתחלף מעצמו. ממתין לסריקה…'
+    : r.needsStart ? 'צריך להכין קוד QR חדש. קוד של 8 תווים שעוד לא הוקלד יתבטל.'
+    : r.problem ? linkProblemText(r.problem) : 'מכין קוד QR…';
+}
+async function startLinkQr() {
+  showLinkStep('Qr');
+  linkQrBusy = true;
+  drawLinkQr(null);
+  $('#linkQrStart').classList.add('hidden');
+  $('#linkQrMsg').textContent = 'מכין קוד QR…';
+  let error = null;
+  try { await api('/api/wa/qr', { method: 'POST', body: '{}' }); } catch (err) { error = err.message; }
+  linkQrBusy = false;
+  await pollLinkQr();
+  if (error && linkStep === 'Qr') $('#linkQrMsg').textContent = error;
+}
+// First run: choosing a model comes before pairing (public/setup.js). Should that file fail to load, pairing does not wait for it.
+const linkHeld = () => (window.wbOnboarding ? window.wbOnboarding.holding() : performance.now() < 8000);
 async function pollLink() {
   let st;
   try { st = await (await fetch('/api/wa/status')).json(); } catch { return; }
   const ov = $('#linkOverlay');
   if (st.engine !== 'baileys') return;
   if (st.needsLink && !st.linked) {
+    if (ov.classList.contains('hidden') && linkHeld()) return;
     linkDismissed = false;
-    if (ov.classList.contains('hidden')) { ov.classList.remove('hidden'); showLinkStep(1); }
-    else if (!$('#linkStep3').classList.contains('hidden')) showLinkStep(1);
-    return;
+    if (ov.classList.contains('hidden')) { ov.classList.remove('hidden'); showLinkStep('Qr'); }
+    else if (linkStep === 'Done') showLinkStep('Qr');
+    return pollLinkQr();
   }
   if (ov.classList.contains('hidden') || linkDismissed) return;
   if (st.linked) {
-    showLinkStep(3);
+    showLinkStep('Done');
     const h = st.history || {};
     $('#linkHistory').textContent = h.batches ? `התקבלו ${h.messages.toLocaleString('he-IL')} הודעות${h.idleSec > 30 ? ' - נראה שהסנכרון הסתיים' : '…'}` : 'ממתין להיסטוריה מהטלפון…';
+  } else if (linkStep === 'Qr' && !linkQrBusy) { // just scanned, or still connecting: there is nothing to scan now
+    drawLinkQr(null);
+    $('#linkQrStart').classList.add('hidden');
+    $('#linkQrMsg').textContent = 'מתחבר לוואטסאפ…';
   }
 }
+{
+  const names = new Intl.DisplayNames(['he'], { type: 'region' });
+  const list = Phone.COUNTRIES.map((c) => ({ ...c, name: names.of(c.iso) }));
+  list.sort((a, b) => (b.iso === Phone.DEFAULT_COUNTRY) - (a.iso === Phone.DEFAULT_COUNTRY) || a.name.localeCompare(b.name, 'he'));
+  // \u2066..\u2069 keep "+972" in the right order inside Hebrew text.
+  $('#linkCountry').innerHTML = list.map((c) => `<option value="${c.iso}">${esc(c.name)} (\u2066+${c.dial}\u2069)</option>`).join('');
+  $('#linkCountry').value = Phone.DEFAULT_COUNTRY;
+}
+const linkNumber = () => Phone.normalize($('#linkPhone').value, $('#linkCountry').value);
+// Show the full number before asking for a code: a wrong country or digit is easy to spot here.
+function previewLinkNumber() {
+  const n = linkNumber();
+  $('#linkMsg').textContent = n ? `הקוד יתבקש עבור \u2066+${n}\u2069` : 'אפשר גם להקליד מספר מלא עם + וקידומת מדינה.';
+}
+$('#linkPhone').addEventListener('input', previewLinkNumber);
+$('#linkCountry').addEventListener('change', previewLinkNumber);
 $('#linkForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const n = linkNumber();
+  if (!n) { $('#linkMsg').textContent = 'המספר לא נראה תקין. בדוק את המדינה ואת המספר.'; $('#linkPhone').focus(); return; }
   const btn = $('#linkBtn'); btn.disabled = true; $('#linkMsg').textContent = 'מבקש קוד מוואטסאפ…';
   try {
-    const r = await api('/api/wa/pair', { method: 'POST', body: JSON.stringify({ phone: $('#linkPhone').value }) });
-    $('#linkCode').textContent = r.code; $('#linkMsg').textContent = ''; showLinkStep(2);
+    const r = await api('/api/wa/pair', { method: 'POST', body: JSON.stringify({ phone: $('#linkPhone').value, country: $('#linkCountry').value }) });
+    $('#linkCode').textContent = r.code; $('#linkFor').textContent = `+${n}`;
+    if (linkStep === 'Phone') showLinkStep('Code');
   } catch (err) { $('#linkMsg').textContent = err.message; }
   btn.disabled = false;
 });
-$('#linkAgain').addEventListener('click', () => showLinkStep(1));
+$('#linkUseCode').addEventListener('click', () => { showLinkStep('Phone'); previewLinkNumber(); $('#linkPhone').focus(); });
+$('#linkAgain').addEventListener('click', () => { showLinkStep('Phone'); previewLinkNumber(); });
+$('#linkQrStart').addEventListener('click', startLinkQr);
+document.querySelectorAll('[data-link-qr]').forEach((b) => b.addEventListener('click', startLinkQr));
 $('#linkDone').addEventListener('click', () => { linkDismissed = true; $('#linkOverlay').classList.add('hidden'); location.reload(); });
 pollLink(); setInterval(pollLink, 3000);
 
 </script>
 <link rel="stylesheet" href="/public/settings.css">
+<link rel="stylesheet" href="/public/wb-glass.css">
+<link rel="stylesheet" href="/public/wb-cast-v3.css">
+<link rel="stylesheet" href="/public/wb-onboarding.css">
+<script src="/public/back.js"></script>
 <script src="/public/settings.js"></script>
 <script src="/public/care.js"></script>
+<script src="/public/setup.js"></script>
 </body>
 </html>

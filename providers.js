@@ -18,6 +18,8 @@
 // Per chat, "local only" in the dashboard keeps that chat away from every cloud provider.
 
 const OpenAI = require('openai');
+const budget = require('./budget');
+const { readAnswer, answerProblem, friendlyError, LlmError, sanitizeModelOutput } = require('./llmtext');
 
 function readProviders(env = process.env) {
   const list = [];
@@ -59,9 +61,23 @@ function requestFor(p, { maxTokens, temperature, messages }) {
   return req;
 }
 
-function createLLM({ openai, localModel, localContext, log, logError, localIsLocal = true, localAllowsPrivate = true }) {
+// Added to the request when the first answer was only a title: small models sometimes stop right after it.
+const WRITE_IT_ALL = '\n\nכתוב עכשיו את התוכן המלא עצמו, בנקודות עם הפרטים מההודעות. לא רק כותרת או משפט פתיחה.';
+
+// ... or when it sent something else than the JSON that was asked for, or copied the instructions.
+const WRITE_JSON = '\n\nהתשובה הקודמת לא הייתה תקינה. החזר עכשיו אובייקט JSON אחד בלבד, במבנה שהוצג, בלי שום טקסט לפניו או אחריו. רשימה שאין לה תוכן נשארת ריקה.';
+const NO_ECHO = '\n\nבתשובה הקודמת הועתקו ההוראות במקום תוכן. כתוב רק מה שנאמר בהודעות עצמן, ואל תעתיק שום משפט מההוראות.';
+const NO_LOOP = '\n\nבתשובה הקודמת אותו דבר נכתב שוב ושוב. כתוב כל דבר פעם אחת, בלי רצף של אימוג׳ים, וסיים.';
+const NO_COPY = '\n\nבתשובה הקודמת הועתקו ההודעות אחת אחרי השנייה. כתוב עכשיו סיכום לפי נושאים, במילים שלך, בלי להעתיק הודעות.';
+const RETRY_NOTE = { heading_only: WRITE_IT_ALL, bad_json: WRITE_JSON, echo: NO_ECHO, repeat: NO_LOOP, transcript: NO_COPY };
+
+// localModel: the name, or () => name (it can change without a restart). contextOf: async () => tokens the local model is
+// really loaded with, or null when unknown.
+function createLLM({ openai, localModel, contextOf = async () => null, log, logError, localIsLocal = true, localAllowsPrivate = true }) {
+  const modelName = () => (typeof localModel === 'function' ? localModel() : localModel);
+  const thinkers = new Set(); // local models that turned out to "think" although their name does not say so
   const providers = readProviders();
-  if (providers.length) log(`Cloud models: ${providers.map((p) => `${p.name} (${p.model}${p.private ? '' : ', groups only'})`).join(' -> ')} -> local ${localModel}`);
+  if (providers.length) log(`Cloud models: ${providers.map((p) => `${p.name} (${p.model}${p.private ? '' : ', groups only'})`).join(' -> ')} -> local ${modelName()}`);
 
   const available = (p) => {
     const now = Date.now();
@@ -86,9 +102,17 @@ function createLLM({ openai, localModel, localContext, log, logError, localIsLoc
   }
 
   // job: { task, sensitive: bool (private chat), localOnly: bool, maxTokens, temperature,
-  //        build: (contextTokens) => messages }   -> { text, provider }
+  //        build: (contextTokens) => messages, check: (text) => problem code | null }   -> { text, provider }
+  // With `check`, an answer that is not good enough is tried once more and then becomes an LlmError; it is never returned.
+  // Without it an empty answer comes back as ''.
+  // job.whole: the prompt must not lose history. When it does not fit, the context error is thrown and the caller splits it.
+  //            The answer may use the room that the prompt leaves free. No more room to give = 'cut' at once: the caller divides.
+  // job.grow: a longer prompt gets a longer answer from the first try on (a full summary; not one of 2-3 points).
+  // job.signal: an AbortSignal; job.json: the answer is JSON.
+  const stopIfCancelled = (job) => { if (job.signal?.aborted) throw new LlmError('cancelled'); };
+  const withSignal = (job) => (job.signal ? [{ signal: job.signal }] : []);
   async function run(job) {
-    const { sensitive = false, maxTokens = 800, temperature = 0.2, build, stop } = job;
+    const { sensitive = false, maxTokens = 800, temperature = 0.2, build } = job;
     // Privacy mode (settings): local = never use the cloud; manual = only for things the user asked for right now.
     const mode = process.env.PRIVACY_MODE || 'hybrid';
     const localOnly = Boolean(job.localOnly) || mode === 'local' || (mode === 'manual' && !job.interactive);
@@ -96,16 +120,26 @@ function createLLM({ openai, localModel, localContext, log, logError, localIsLoc
       for (const p of providers) {
         if (sensitive && !p.private) continue;
         if (!available(p)) continue;
+        stopIfCancelled(job);
+        let messages;
+        try { messages = build(p.context); } catch (err) { if (budget.isContextError(err)) continue; throw err; } // too long for this provider: not its fault
         p.calls.push(Date.now());
         try {
-          const res = await p.client.chat.completions.create(requestFor(p, { maxTokens, temperature, messages: build(p.context) }));
-          const text = res.choices?.[0]?.message?.content;
-          if (!text || !String(text).trim()) throw new Error('empty answer');
+          const res = await p.client.chat.completions.create(requestFor(p, { maxTokens, temperature, messages }), ...withSignal(job));
+          const answer = readAnswer(res);
+          if (!answer.text) throw new Error('empty answer');
+          const problem = answerProblem(answer, job.check);
+          if (problem) { // the provider works, only this answer is no good: the next one tries, without a cool-down
+            p.stats.failed += 1;
+            log(`${p.name}: answer not usable (${job.task || 'job'}: ${problem}) - trying the next model.`);
+            continue;
+          }
           p.stats.ok += 1;
           p.streak = 0;
           p.stats.last_used = Math.floor(Date.now() / 1000);
-          return { text: String(text).replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim(), provider: p.name };
+          return { text: answer.text, provider: p.name };
         } catch (err) {
+          stopIfCancelled(job);
           coolDown(p, err);
         }
       }
@@ -117,20 +151,66 @@ function createLLM({ openai, localModel, localContext, log, logError, localIsLoc
       if (mustStay) throw new Error('לפי הגדרות הפרטיות הטקסט הזה נשאר במחשב, ואין מודל מקומי');
       if (sensitive && !localAllowsPrivate) throw new Error('שיחה פרטית: ספק הענן הראשי לא מורשה לקבל שיחות פרטיות');
     }
-    // Local model. Hebrew sometimes needs more tokens than our estimate - if LM Studio says the
-    // context is full, try once more with half the history instead of failing.
-    const local = (ctx) => openai.chat.completions.create({
-      model: localModel, temperature, max_tokens: maxTokens, messages: build(ctx), ...(stop ? { stop } : {}), _interactive: Boolean(job.interactive),
-    });
-    let res;
-    try {
-      res = await local(localContext);
-    } catch (err) {
-      if (!/context (size|length)|n_ctx|exceed/i.test(String(err?.message || err))) throw err;
-      log(`Local model context was full (${job.task || 'job'}) - retrying with less history.`);
-      res = await local(Math.floor(localContext / 2));
+    return runLocal(job, { maxTokens, temperature, build });
+  }
+
+  /**
+   * The local model, at most two answers. The context is shared by the prompt, the hidden thinking and the answer, so the room
+   * for the last two is taken off before the prompt is built. A second try (empty, only thinking, cut off, only a title) gets
+   * more room and less history. Hebrew sometimes needs more tokens than we estimate: a full context halves the history once.
+   */
+  async function runLocal(job, { maxTokens, temperature, build }) {
+    const model = modelName();
+    const total = budget.setLocalContext(await contextOf(model).catch(() => null));
+    let thinking = Math.max(budget.reasoningTokens(model, total), thinkers.has(model) ? Math.min(2048, Math.floor(total / 3)) : 0);
+    let answer = Math.min(maxTokens, Math.floor(total / 2));
+    let history = 1;      // part of the prompt room that is used
+    let shrunk = false;
+    let extra = '';
+    let problem = null;
+    let given = 0;        // whole jobs: output room of the previous try
+    let measured = 0;     // whole jobs: tokens of the prompt as the server counted them
+    for (let attempt = 1; attempt <= 2;) {
+      stopIfCancelled(job);
+      // build() keeps `maxTokens` free for the answer by itself: only what we add on top of it is taken off here.
+      const messages = [...build(job.whole ? total - thinking - budget.SAFETY_TOKENS
+        : Math.max(1500, Math.floor((total - thinking - Math.max(0, answer - maxTokens)) * history)))];
+      if (extra) { const last = messages[messages.length - 1]; messages[messages.length - 1] = { ...last, content: last.content + extra }; }
+      if (job.whole) { // input + thinking + answer + safety margin stay inside the context
+        const prompt = Math.max(measured, budget.estMessages(messages));
+        if (attempt === 1 && job.grow) answer = Math.max(answer, Math.min(Math.ceil(prompt * 0.6), Math.floor(total / 3)));
+        answer = Math.max(1, Math.min(answer, budget.outputRoom({ context: total, prompt, thinking })));
+        if (problem === 'cut' && answer < given * 1.15) throw new LlmError('cut'); // the same request would be cut again
+        given = answer;
+      }
+      let result;
+      try {
+        const res = await openai.chat.completions.create({
+          model, temperature, max_tokens: answer + thinking, messages, ...(job.stop ? { stop: job.stop } : {}), _interactive: Boolean(job.interactive), _budgeted: true,
+        }, ...withSignal(job));
+        result = readAnswer(res);
+        measured = Number(res.usage?.prompt_tokens) || 0;
+      } catch (err) {
+        stopIfCancelled(job);
+        if (!budget.isContextError(err)) throw friendlyError(err);
+        if (shrunk || job.whole) throw err;
+        shrunk = true;
+        history = 0.5;
+        log(`Local model context was full (${job.task || 'job'}) - retrying with less history.`);
+        continue;
+      }
+      problem = answerProblem(result, job.check);
+      if (!problem) return { text: result.text, provider: 'מקומי' };
+      if (problem === 'only_thinking') thinkers.add(model);
+      log(`Local answer not usable (${job.task || 'job'}: ${problem}, attempt ${attempt} of 2).`); // the reason only, never the text
+      attempt += 1;
+      if (problem === 'only_thinking') thinking = Math.min(Math.max(thinking * 2, 2048), Math.floor(total / 2));
+      if (problem === 'cut') { answer = job.whole ? Math.max(answer * 2, job.grow ? Math.floor(total / 3) : 0) : Math.min(Math.round(answer * 1.6), Math.floor(total / 2)); if (thinking) thinking = Math.min(Math.round(thinking * 1.5), Math.floor(total / 3)); }
+      // A summary that came back as JSON must not be asked for "JSON only": that note is for jobs that want JSON.
+      extra = problem === 'bad_json' && !job.json ? WRITE_IT_ALL : RETRY_NOTE[problem] || extra;
     }
-    return { text: res.choices?.[0]?.message?.content || '', provider: 'מקומי' };
+    if (job.check) throw new LlmError(problem);
+    return { text: '', provider: 'מקומי' };
   }
 
   const status = () => providers.map((p) => ({
@@ -146,7 +226,7 @@ function createLLM({ openai, localModel, localContext, log, logError, localIsLoc
       try {
         const ask = async () => {
           const res = await p.client.chat.completions.create(requestFor(p, { maxTokens: 300, temperature: 0, messages: [{ role: 'user', content: 'ענה במילה אחת בלבד: מה בירת צרפת?' }] }));
-          const t = String(res.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim().slice(0, 60);
+          const t = String(sanitizeModelOutput(res.choices?.[0]?.message?.content) || '').slice(0, 60);
           if (!t) throw Object.assign(new Error('empty answer'), { status: 'empty' });
           return t;
         };

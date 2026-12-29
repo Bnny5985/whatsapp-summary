@@ -61,13 +61,14 @@ export function normalizeMessage(raw) {
   const [type, content] = typeAndText(kind, m);
   const isGroup = chatId.endsWith('@g.us');
   const fromMe = !!raw.key.fromMe;
-  const sender = isGroup ? raw.key.participant : (fromMe ? undefined : chatId);
+  // In a group the writer is the participant. Without one the writer is unknown: the group's own id is never a person.
+  const sender = isGroup ? raw.key.participant || raw.participant || null : (fromMe ? null : chatId);
   const quoted = m[kind]?.contextInfo?.stanzaId || null;
 
   return {
     id: raw.key.id,
     chat_id: chatId,
-    sender_id: sender || (fromMe ? 'me' : chatId),
+    sender_id: sender || (fromMe ? 'me' : null),
     sender_alt: (isGroup ? raw.key.participantAlt : raw.key.remoteJidAlt) || null, // phone-number form when WhatsApp gives a LID
     sender_name: raw.pushName || null,
     content,
@@ -87,7 +88,10 @@ export function normalizeContact(c) {
   if (!c || !c.id) return null;
   const name = c.name || c.notify || c.verifiedName || null;
   if (!name) return null;
-  return { id: c.id, alt: c.lid || c.phoneNumber || null, name, saved: !!c.name };
+  // The same person has two ids: phone number and LID. Chats are kept under the phone number, so when the contact arrives under
+  // its LID the phone number must not be lost (a `lid` equal to `id` says nothing new).
+  const alt = [c.phoneNumber, c.lid].find((x) => x && x !== c.id) || null;
+  return { id: c.id, alt, name, saved: !!c.name };
 }
 
 /** A deletion ("delete for everyone") or an edit arrives as a protocol message. */

@@ -16,6 +16,7 @@ const db = require('./db');
 
 const tg = require('./telegram');
 const events = require('./events');
+const { sameRequest } = require('./textfacts');
 const links = require('./links');
 const calendar = require('./calendar');
 const feeding = require('./feeding');
@@ -24,72 +25,23 @@ const care = require('./care');
 const careChatIds = new Set();
 const budget = require('./budget');
 
-const LM_STUDIO_URL = process.env.LM_STUDIO_URL || 'http://localhost:1234/v1';
-const LLM_MODEL = process.env.LLM_MODEL || 'local-model';
-const VISION_MODEL = process.env.VISION_MODEL || LLM_MODEL;
 const HISTORY_LIMIT = 50;
 const DIGEST_HOUR = Number(process.env.DIGEST_HOUR ?? 20);
 const PROFILE_LEARN_HOUR = Number(process.env.PROFILE_LEARN_HOUR ?? 3);
 const EVENT_MIN_CONFIDENCE = Number(process.env.EVENT_MIN_CONFIDENCE ?? 0.5);
 
-// Any OpenAI-compatible server works: LM Studio (default) or a cloud API such as NVIDIA
-// (LLM_BASE_URL=https://integrate.api.nvidia.com/v1 + LLM_API_KEY=nvapi-...).
-const LLM_BASE_URL = process.env.LLM_BASE_URL || LM_STUDIO_URL;
-const EXTRACT_MODEL = process.env.EXTRACT_MODEL || LLM_MODEL;
+// STOP_SEQUENCES cut off local models that drift into a made-up "next turn"; sanitizeModelOutput is the second net (llmtext.js).
+const { STOP_SEQUENCES, sanitizeModelOutput, LlmError, collapseEmoji } = require('./llmtext');
+const { isGroupJid, chatType, realName, displayName, chatTitle } = require('./chattype');
 
-// Some local models (chat-template mismatches are common) don't reliably stop after answering and
-// drift into fabricated "next turn" dialogue. These sequences cut generation off before that happens,
-// but the model doesn't always use the exact same marker spelling/formatting (e.g. "Human:" vs
-// "[Human]:"), so DRIFT_MARKER_RE below is a second, format-agnostic net applied after the fact.
-const STOP_SEQUENCES = [
-  '\nInstruct:', '\nInstruction:', '\nHuman:', '\nUser:', '\nAI:', '\n###',
-  '\n[Instruct]', '\n[Instruction]', '\n[Human]', '\n[User]', '\n[AI]',
-];
-const DRIFT_MARKER_RE = /\n\s*\[?(?:Human|User|Instruct(?:ion)?|AI|Assistant)\]?\s*:/i;
-
-// Cuts generated text off at the first sign of the model drifting into a fabricated "next turn" of
-// dialogue (see STOP_SEQUENCES above) — a backstop for whatever marker spelling slipped past `stop`.
-function sanitizeModelOutput(text) {
-  if (!text) return text;
-  const match = text.match(DRIFT_MARKER_RE);
-  return (match ? text.slice(0, match.index) : text).trim();
-}
-
-const openai = new OpenAI({
-  baseURL: LLM_BASE_URL,
-  apiKey: process.env.LLM_API_KEY || 'lm-studio', // LM Studio ignores the key but the SDK requires one
-});
-
-// Shortening text can cut an emoji in half (a "lone surrogate"), and LM Studio then rejects the whole
-// request as invalid JSON. Every text sent to any model is made well-formed first.
-const wellFormed = (t) => (typeof t === 'string' ? (t.toWellFormed ? t.toWellFormed() : t.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')) : t);
-function cleanRequest(req) {
-  if (!req || !Array.isArray(req.messages)) return req;
-  // Qwen3 is a reasoning model: with max_tokens set, its hidden thinking can eat the whole budget and the
-  // answer comes back empty (finish_reason "length"). LM Studio turns thinking off with reasoning_effort "none".
-  const noThink = /qwen3/i.test(req.model || '') && req.reasoning_effort === undefined ? { reasoning_effort: 'none' } : {};
-  return {
-    ...req,
-    ...noThink,
-    messages: req.messages.map((m) => ({
-      ...m,
-      content: Array.isArray(m.content) ? m.content.map((c) => (c.type === 'text' ? { ...c, text: wellFormed(c.text) } : c)) : wellFormed(m.content),
-    })),
-  };
-}
-// True when the "local" model really runs on this computer (built-in engine, LM Studio, Ollama...).
-const MAIN_IS_LOCAL = (() => { try { return ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(new URL(LLM_BASE_URL).hostname); } catch { return false; } })();
-{
-  const create = openai.chat.completions.create.bind(openai.chat.completions);
-  openai.chat.completions.create = (req, ...rest) => {
-    // Privacy mode "local only" is a promise: when the main model is a cloud service, nothing goes to it.
-    // "Manual": background work (events, pictures, links) does not go to a cloud main model; what the user asked for now may.
-    const { _interactive, ...clean } = req || {};
-    if (!MAIN_IS_LOCAL && process.env.PRIVACY_MODE === 'local') return Promise.reject(new Error('מצב פרטיות "מקומי בלבד": אין מודל מקומי, אז שום טקסט לא נשלח לענן'));
-    if (!MAIN_IS_LOCAL && process.env.PRIVACY_MODE === 'manual' && !_interactive) return Promise.reject(new Error('מצב פרטיות "ידני": עבודה ברקע לא נשלחת לענן'));
-    return create(cleanRequest(clean), ...rest);
-  };
-}
+const localai = localaiMod.createLocalAI({ dir: LOCAL_AI_DIR, log: (...a) => log(...a), logError: (...a) => logError(...a) });
+// Any OpenAI-compatible server works: the built-in engine, LM Studio (default), Ollama, or a cloud API such as NVIDIA
+// (LLM_BASE_URL=https://integrate.api.nvidia.com/v1 + LLM_API_KEY=nvapi-...). ai.main / ai.extract / ai.vision are the
+// models in use now: the local engine can change without a restart (applyEngine).
+const ai = require('./llmclient').createClient({ OpenAI, localai });
+const openai = ai.openai;
+// True when the "local" model really runs on this computer. It cannot change without a restart (llmclient.js).
+const MAIN_IS_LOCAL = ai.isLocal;
 
 // Log timestamps in Israel time, e.g. 2026-09-27 21:05:13
 function israelStamp() {
@@ -132,10 +84,11 @@ function logError(...args) {
   writeLog(`${israelStamp()} - ERROR - ${args.map(fmtArg).join(' ')}`);
 }
 
+// Who wrote it, or null when that is not known: a group id is not a person, and an id is not a name (chattype.js).
 function getSenderInfo(message) {
-  const sender_id = message.sender?.id || message.author || message.from;
-  const sender_name =
-    message.sender?.pushname || message.sender?.formattedName || message.sender?.name || sender_id;
+  const id = message.sender?.id || message.author || message.from;
+  const sender_id = isGroupJid(id) ? null : id;
+  const sender_name = [message.sender?.pushname, message.sender?.formattedName, message.sender?.name].map(realName).find(Boolean) || null;
   return { sender_id, sender_name };
 }
 
@@ -164,7 +117,7 @@ function voiceHealthy() {
 }
 let voiceStartedAt = 0;
 async function ensureVoiceServer() {
-  if (!TRANSCRIBE_URL || !/127\.0\.0\.1|localhost/.test(TRANSCRIBE_URL)) return;
+  if (!TRANSCRIBE_URL || !roles.media().voice || !/127\.0\.0\.1|localhost/.test(TRANSCRIBE_URL)) return;
   const py = [path.join(VOICE_DIR, 'venv', 'Scripts', 'pythonw.exe'), path.join(VOICE_DIR, 'venv', 'Scripts', 'python.exe'), path.join(VOICE_DIR, 'venv', 'bin', 'python')].find((p) => fs.existsSync(p));
   if (!py || (await voiceHealthy())) return;
   if (Date.now() - voiceStartedAt < 10 * 60 * 1000) return; // it may still be loading the model
@@ -179,7 +132,7 @@ async function ensureVoiceServer() {
   }
 }
 async function transcribePending() {
-  if (!transcriber || !(await voiceHealthy())) return;
+  if (!transcriber || !roles.media().voice || !(await voiceHealthy())) return;
   const rows = await db.listUntranscribedVoices(Math.floor(Date.now() / 1000) - 7 * 86400, 30);
   let done = 0;
   for (const r of rows) {
@@ -190,7 +143,7 @@ async function transcribePending() {
       if (!text) continue;
       await db.updateMessageContent(r.id, `🎙️ ${text}`);
       done += 1;
-      scheduleEventExtraction({ message_id: r.id, chat_id: r.chat_id, chat_name: r.chat_name, sender_name: r.sender_name, content: `🎙️ ${text}`, timestamp: r.timestamp });
+      scheduleEventExtraction({ message_id: r.id, chat_id: r.chat_id, chat_name: r.chat_name, sender_name: displayName(r.sender_name), content: `🎙️ ${text}`, timestamp: r.timestamp });
     } catch (err) {
       logError('Transcribing an older voice message failed:', err.message);
       break;
@@ -234,12 +187,12 @@ function saveMediaFile(chat_id, message_id, buffer, ext) {
 }
 
 async function transcribeAudio(buffer, mimetype) {
-  if (!transcriber) return null;
+  if (!transcriber || !roles.media().voice) return null;
   // Voice notes go to a cloud transcriber only in the "combined" privacy mode.
   if (!/127\.0\.0\.1|localhost/.test(TRANSCRIBE_URL) && ['local', 'manual'].includes(process.env.PRIVACY_MODE)) return null;
   const ext = /mpeg|mp3/.test(mimetype || '') ? 'mp3' : /mp4|m4a|aac/.test(mimetype || '') ? 'm4a' : 'ogg';
   const file = await toFile(buffer, `voice.${ext}`, { type: mimetype || 'audio/ogg' });
-  const res = await transcriber.audio.transcriptions.create({ file, model: TRANSCRIBE_MODEL, language: 'he' });
+  const res = await roles.speech((signal) => transcriber.audio.transcriptions.create({ file, model: TRANSCRIBE_MODEL, language: 'he' }, { signal }));
   return (res?.text || '').trim() || null;
 }
 
@@ -248,27 +201,33 @@ async function handleIncomingMessage(client, message, { catchUp = false } = {}) 
     const chat_id = message.chatId || message.from;
     if (!chat_id || chat_id === 'status@broadcast') return;
     const from_me = Boolean(message.fromMe);
-    let { sender_id, sender_name } = getSenderInfo(message);
-    if (from_me) sender_name = 'אני';
+    const info = getSenderInfo(message);
+    const sender_id = info.sender_id;
+    const known_name = from_me ? 'אני' : info.sender_name; // what is stored: null when it is not known
+    const sender_name = displayName(known_name);
     const timestamp = message.timestamp || Math.floor(Date.now() / 1000);
-    const chat_name =
+    const said_group = typeof message.isGroupMsg === 'boolean' ? message.isGroupMsg : null;
+    const type = chatType(chat_id, said_group);
+    const is_group = type === 'group';
+    // Only a private chat is named after the person who writes in it.
+    let chat_name =
       message.chat?.name || message.chat?.formattedTitle || message.chat?.contact?.name ||
-      message.chat?.contact?.formattedName || (from_me ? null : sender_name);
-    const is_group = Boolean(message.isGroupMsg);
+      message.chat?.contact?.formattedName || (from_me || type !== 'direct' ? null : known_name);
     // Private chat with a number that isn't saved in your phone -> listened to automatically.
     const contact = from_me ? message.chat?.contact : message.sender;
-    const is_unknown = !is_group && contact && typeof contact.isMyContact === 'boolean' ? !contact.isMyContact : null;
+    const is_unknown = type === 'direct' && contact && typeof contact.isMyContact === 'boolean' ? !contact.isMyContact : null;
     await db
-      .upsertChat({ chat_id, name: chat_name, is_group, last_message_at: timestamp, is_unknown })
+      .upsertChat({ chat_id, name: chat_name, is_group: said_group, last_message_at: timestamp, is_unknown })
       .catch((err) => logError('upsertChat failed:', err.message));
 
     const chatRow = await db.getChat(chat_id).catch(() => null);
+    chat_name = realName(chat_name) || chatRow?.name || null;
     const mode = parseListenFlags(chatRow?.listen_mode);
     if (!mode.any) return; // chat is set to "don't listen"
     // A chat marked local-only never reaches the main model when that model is a cloud service.
     const aiOk = MAIN_IS_LOCAL || !chatRow?.local_only;
 
-    const base = { id: message.id, chat_id, sender_name, sender_id, timestamp, from_me };
+    const base = { id: message.id, chat_id, sender_name: known_name, sender_id, timestamp, from_me };
     if (message.type === 'revoked') {
       for (const l of await db.careLogByMessage(message.id).catch(() => [])) await db.deleteCareLog(l.id);
       return;
@@ -298,7 +257,8 @@ async function handleIncomingMessage(client, message, { catchUp = false } = {}) 
         const buffer = mediaToBuffer(await decryptMedia(message));
         if (buffer) {
           const mimetype = message.mimetype || 'image/jpeg';
-          const analysis = aiOk ? await analyzeImage(buffer.toString('base64'), mimetype) : { description: '[תמונה]', kind: 'other' };
+          // Off (the default): the picture is kept and shown, no model sees it. kind null = it can still be sorted after turning it on.
+          const analysis = !aiOk ? { description: '[תמונה]', kind: 'other' } : roles.media().images ? await analyzeImage(buffer.toString('base64'), mimetype) : { description: '[תמונה]', kind: null };
           description = analysis.description;
           image_kind = analysis.kind;
           // Ads come from groups. A photo in a private chat or one I sent is never thrown away as an "ad".
@@ -333,7 +293,7 @@ async function handleIncomingMessage(client, message, { catchUp = false } = {}) 
             const text = aiOk ? await transcribeAudio(buffer, message.mimetype) : null;
             if (text) content = `🎙️ ${text}`;
           } else {
-            content = '🎙️ [הקלטה קולית - תמלול לא מוגדר (TRANSCRIBE_URL)]';
+            content = '🎙️ [הקלטה קולית - תמלול לא מוגדר]';
           }
         }
       } catch (err) {
@@ -368,7 +328,7 @@ function scheduleLinkReading({ message_id, content }) {
           const page = await links.readLink(url);
           const agent = router.forJob('links'); // a simple job: the small agent model when there is one
           const response = await (agent?.client || openai).chat.completions.create({
-            model: agent?.model || EXTRACT_MODEL,
+            model: agent?.model || ai.extract,
             messages: [
               { role: 'system', content: 'אתה מסביר בקצרה בעברית מה יש בדף אינטרנט, במשפט אחד או שניים, בלי להמציא.' },
               {
@@ -396,7 +356,7 @@ function formatHistoryForPrompt(rows) {
   return rows
     .map((row) => {
       const date = new Date((row.timestamp || 0) * 1000).toLocaleString('he-IL', { timeZone: events.TZ });
-      return `[${date}] ${row.sender_name}: ${row.content}`;
+      return `[${date}] ${displayName(row.sender_name)}: ${collapseEmoji(row.content)}`;
     })
     .join('\n');
 }
@@ -451,125 +411,74 @@ function start(client) {
 }
 
 // =====================================================================
-// Memory: group character, daily questions, facts the owner taught (memory.js)
+// Memory: daily questions, facts the owner taught (memory.js), sourced facts of groups and contacts (knowledge.js)
 // =====================================================================
 // Small model sorts, big model thinks (router.js). FAST_MODEL empty = big model only, as before.
-const router = require('./router').createRouter({ openai, log, logError });
-const localai = localaiMod.createLocalAI({ dir: LOCAL_AI_DIR, log, logError });
+const router = require('./router').createRouter({ openai, log, logError, hold: () => localai.tryAcquire('agent') });
+// Optional models for single jobs (tasks, open questions, dates, pictures), one in memory at a time (roles.js).
+const roles = require('./roles').createRoles({ ai, localai, makeClient: (url) => new OpenAI({ baseURL: url, apiKey: 'local', maxRetries: 0 }), log, logError });
 if (localAiEnv.active) log(`Built-in local AI: main model ${localAiEnv.main ? 'set' : 'not chosen yet'}, agent model ${localAiEnv.agent ? 'set' : 'not chosen yet'}`);
 localai.startConfigured().catch((e) => logError('Local AI start failed:', e.message));
-process.on('exit', () => localai.stopAll());
-if (router.model) log(`Model routing: small "${router.model}" filters -> big "${LLM_MODEL}" works on what's left`);
 
+/**
+ * Use the engine in the settings file from now on, without a restart: WhatsApp stays connected and a history download is not
+ * interrupted. Returns false when only a restart can apply it (a cloud address is involved).
+ */
+const ENGINE_KEYS = ['LOCAL_ENGINE', 'LOCAL_GPU', 'LOCAL_CONTEXT', 'LLM_BASE_URL', 'LM_STUDIO_URL', 'LLM_MODEL', 'EXTRACT_MODEL', 'VISION_MODEL', 'LLM_API_KEY', 'LLM_CONTEXT_TOKENS', 'FAST_MODEL', 'FAST_BASE_URL'];
+let applying = Promise.resolve(false);
+function applyEngine() {
+  applying = applying.catch(() => {}).then(async () => {
+    const saved = require('./appsettings').readEnv();
+    const next = Object.fromEntries(ENGINE_KEYS.filter((k) => saved[k]).map((k) => [k, saved[k]]));
+    localaiMod.applyEnv(next, LOCAL_AI_DIR);
+    if (!ai.canSwitch(next)) return false;
+    roles.queue.cancelAll();
+    await localai.stopServers();
+    for (const k of ENGINE_KEYS) if (next[k]) process.env[k] = next[k]; else delete process.env[k];
+    ai.switchTo(process.env);
+    budget.reload();
+    router.configure();
+    await localai.startConfigured();
+    log(`Local AI: now using ${process.env.LOCAL_ENGINE || 'an external engine'} (no restart needed)`);
+    return true;
+  });
+  return applying;
+}
+process.on('exit', () => localai.stopAll());
+// macOS/Linux: the desktop shell stops the engine with SIGTERM; exit normally so the local model servers stop too.
+if (process.platform !== 'win32') process.once('SIGTERM', () => process.exit(0));
+if (router.model) log(`Model routing: small "${router.model}" filters -> big "${ai.main}" works on what's left`);
+
+const knowledge = require('./knowledge').createKnowledge({ file: dataPath('knowledge.db'), db, skipChat: (c) => careChatIds.has(c.chat_id) });
 const memory = require('./memory').createMemory({
-  db, openai, model: LLM_MODEL, events, sanitize: sanitizeModelOutput, stop: STOP_SEQUENCES, log, logError,
+  knowledge, localModel: MAIN_IS_LOCAL, cloudPossible: () => Boolean(llm.hasCloud) && process.env.PRIVACY_MODE !== 'local',
+  db, openai, model: ai.main, events, sanitize: sanitizeModelOutput, stop: STOP_SEQUENCES, log, logError,
   skipChat: (c) => careChatIds.has(c.chat_id), // a tracker's chat (e.g. baby meals) is records, not people to learn about
   budget, ownerId: () => process.env.OWNER_PHONE || '', llmRun: (job) => llmText(job),
   knownAliases: () => (process.env.LOVE_PHONE ? { [String(process.env.LOVE_PHONE).replace(/\D/g, '')]: (process.env.LOVE_CHAT_NAMES || '').split(',').map((x) => x.trim()).filter(Boolean) } : {}),
 });
 
 // Hybrid models: heavy occasional jobs try the cloud providers (providers.js), then the local model.
-const llm = require('./providers').createLLM({ openai, localModel: LLM_MODEL, localContext: budget.CONTEXT_TOKENS, log, logError, localIsLocal: MAIN_IS_LOCAL, localAllowsPrivate: MAIN_IS_LOCAL || process.env.CLOUD_1_PRIVATE === '1' });
+const llm = require('./providers').createLLM({ openai, localModel: () => ai.main, contextOf: ai.contextOf, log, logError, localIsLocal: MAIN_IS_LOCAL, localAllowsPrivate: MAIN_IS_LOCAL || process.env.CLOUD_1_PRIVATE === '1' });
 async function llmText(job) {
-  const r = await llm.run({ stop: STOP_SEQUENCES, ...job });
+  const r = await llm.run({ stop: STOP_SEQUENCES, ...job }); // providers.js already cleaned the text
   if (r.provider !== 'מקומי') log(`${job.task || 'job'} answered by ${r.provider}`);
-  return { text: sanitizeModelOutput(r.text), provider: r.provider };
+  return r;
 }
 const isPrivateChat = (c) => Boolean(c) && !c.is_group;
 // Long chats are read in 6-hour blocks that are summarized once and kept (blocks.js).
-const blocks = require('./blocks').createBlocks({ db, budget, llmText, events, isPrivateChat, log, logError });
+const blocks = require('./blocks').createBlocks({ db, budget, llmText, events, isPrivateChat, log, logError, modelName: () => ai.main, roleText: roles.text });
 
 // =====================================================================
 // Shared summarizer
 // =====================================================================
 
-async function summarizeRows(rows, { chatName, short = false, chat = null } = {}) {
-  rows = await router.filterRows(rows, 'אני מסכם את השיחה: צריך החלטות, בקשות, מועדים, מידע חשוב ודברים שדורשים פעולה.', (r) => `${r.sender_name}: ${r.content}`);
-  const known = chat ? await memory.contextFor(chat).catch(() => '') : '';
-  const style = short
-    ? 'סכם ב-2 עד 3 נקודות קצרות בלבד (שורה אחת לכל נקודה, מתחילה ב-"• "): רק הדברים החשובים באמת - החלטות, בקשות, מועדים ודברים שדורשים פעולה. בלי כותרות ובלי הקדמה. דלג על שיחות חולין. הודעות של "אני" הן של המשתמש עצמו.'
-    : 'סכם אותן בעברית, מאורגן לפי נושאים, בצורה ברורה ותמציתית עם כותרות ונקודות. בסוף הוסף "דורש פעולה:" עם דברים שמישהו התבקש לעשות (אם יש).';
-  const lineOf = (r) => `[00.00.0000, 00:00] ${r.sender_name}: ${r.content}`;
-  const { text } = await llmText({
-    task: short ? 'short summary' : 'full summary',
-    interactive: !short,
-    // Short summaries run all day for every chat -> local. Full ones may use the cloud.
-    localOnly: short || Boolean(chat?.local_only),
-    privateLocal: Boolean(chat?.local_only),
-    sensitive: isPrivateChat(chat),
-    maxTokens: 900,
-    temperature: 0.3,
-    build: (ctx) => {
-      const fit = budget.fitNewest(rows, lineOf, budget.historyBudget({ answerTokens: 900, fixedText: known, context: ctx }));
-      return [
-        { role: 'system', content: 'אתה עוזר שמסכם שיחות וואטסאפ בעברית בצורה מאורגנת ומדויקת.' },
-        { role: 'user', content: `להלן ${fit.length} הודעות משיחת וואטסאפ${chatName ? ` "${chatName}"` : ''}. ${style}${known}\n\n${formatHistoryForPrompt(fit)}` },
-      ];
-    },
-  });
-  return text || 'לא התקבל סיכום מהמודל.';
-}
-
-// Long range / busy chat: never one huge request. Ended 6-hour blocks are summarized once and
-// kept; the final summary reads those short block summaries + the messages of the open block.
-async function summarizeLong(chat, rows, { since, short, hours }) {
-  const known = await memory.contextFor(chat).catch(() => '');
-  const { blocks: done, openStart } = await blocks.closedBlocks(chat, since);
-  const openRows = rows.filter((r) => r.timestamp >= openStart);
-  const style = short
-    ? 'כתוב 2 עד 3 נקודות קצרות בלבד (מתחילות ב-"• "): רק הדברים החשובים באמת מכל התקופה - החלטות, בקשות, מועדים ודברים שדורשים פעולה. בלי כותרות.'
-    : 'כתוב סיכום מאורגן לפי נושאים עם כותרות ונקודות, לכל התקופה. בסוף "דורש פעולה:" עם מה שמישהו התבקש לעשות.';
-  const { text } = await llmText({
-    task: short ? 'short summary (blocks)' : 'full summary (blocks)',
-    interactive: !short,
-    localOnly: short || Boolean(chat.local_only),
-    privateLocal: Boolean(chat.local_only),
-    sensitive: isPrivateChat(chat),
-    maxTokens: 900,
-    temperature: 0.3,
-    build: (ctx) => {
-      const room = budget.historyBudget({ answerTokens: 900, fixedText: known, context: ctx });
-      const recent = budget.fitNewest(openRows, blocks.lineOf, Math.floor(room * 0.4));
-      const sums = budget.fitNewest(done, (b) => b.content + ' [00.00 00:00 - 00:00]', room - recent.reduce((n, r) => n + budget.estTokens(blocks.lineOf(r)) + 1, 0));
-      return [
-        { role: 'system', content: 'אתה עוזר שמסכם שיחות וואטסאפ בעברית בצורה מאורגנת ומדויקת.' },
-        { role: 'user', content: `שיחת וואטסאפ "${chat.name || ''}" - ${hours} השעות האחרונות (${rows.length} הודעות).${known}
-
-סיכומים של פרקי הזמן (לפי הסדר):
-${blocks.blocksText(sums) || '(אין)'}
-${recent.length ? `\nההודעות האחרונות (עוד לא סוכמו):\n${recent.map(blocks.lineOf).join('\n')}` : ''}
-
-${style}` },
-      ];
-    },
-  });
-  return text || 'לא התקבל סיכום מהמודל.';
-}
-
-// Summarize one chat over the last `hours` hours and store the result (used by Telegram, digest and web UI).
-// detail: 'short' (2-3 bullets, the default everywhere) or 'full' (organized by topic).
-async function summarizeChat(chat, { hours = 24, detail, short, fallbackToRecent = true } = {}) {
-  if (!detail) detail = short === false ? 'full' : 'short';
-  short = detail !== 'full';
-  const since = Math.floor(Date.now() / 1000) - hours * 3600;
-  let rows = await db.getMessagesSince(chat.chat_id, since, 20000);
-  let label = hours === 24 ? '24 השעות האחרונות' : `${hours} השעות האחרונות`;
-  if (rows.length < 5 && fallbackToRecent) {
-    rows = await db.getRecentMessages(chat.chat_id, HISTORY_LIMIT);
-    label = `${rows.length} ההודעות האחרונות`;
-  }
-  if (!rows.length) return null;
-  if (chat.event_prefix) scheduleWorkAnalysis(chat, 1000);
-  // Too much for one request -> summary of the saved time-block summaries + the open block.
-  const rawTokens = rows.reduce((n, r) => n + budget.estTokens(`${r.sender_name}: ${r.content}`) + 8, 0);
-  const content = rawTokens > budget.historyBudget({ answerTokens: 900, fixedText: '', context: budget.CONTEXT_TOKENS }) - 600
-    ? await summarizeLong(chat, rows, { since, short, hours })
-    : await summarizeRows(rows, { chatName: chat.name, short, chat });
-  await db
-    .saveSummary({ chat_id: chat.chat_id, hours, message_count: rows.length, content, detail })
-    .catch((err) => logError('saveSummary failed:', err.message));
-  return { content, label, count: rows.length };
-}
+const { summarizeChat } = require('./summarize').createSummarizer({
+  db, budget, llmText, router, memory, blocks, isPrivateChat, logError, format: formatHistoryForPrompt, historyLimit: HISTORY_LIMIT, hasRole: roles.configured,
+  modelName: () => ai.main,
+  prepare: async () => budget.setLocalContext(await ai.contextOf(ai.main).catch(() => null)),
+  onChat: (chat) => { if (chat.event_prefix) scheduleWorkAnalysis(chat, 1000); },
+});
 
 // Answer a free-form question grounded in saved message history.
 // chat: a row from db.getChatByRowid, or null to search across all chats marked "selected" in the UI.
@@ -581,7 +490,7 @@ async function askQuestion(question, { chat = null, hours = 72 } = {}) {
   if (chat) {
     rows = (await db.getMessagesSince(chat.chat_id, since, 600)).map((r) => ({ ...r, chat_name: null }));
     if (rows.length < 5) rows = await db.getRecentMessages(chat.chat_id, HISTORY_LIMIT);
-    scopeLabel = chat.name || chat.chat_id;
+    scopeLabel = chatTitle(chat);
   } else {
     const selected = await db.getSelectedChats();
     if (!selected.length) {
@@ -589,7 +498,7 @@ async function askQuestion(question, { chat = null, hours = 72 } = {}) {
     }
     for (const c of selected) {
       const chatRows = await db.getMessagesSince(c.chat_id, since, 200);
-      rows.push(...chatRows.map((r) => ({ ...r, chat_name: c.name || c.chat_id, is_group: c.is_group, local_only: c.local_only })));
+      rows.push(...chatRows.map((r) => ({ ...r, chat_name: chatTitle(c), is_group: c.is_group, local_only: c.local_only })));
     }
     rows.sort((a, b) => a.timestamp - b.timestamp);
     if (rows.length > 1500) rows = rows.slice(-1500); // the token budget below picks the relevant ones
@@ -600,12 +509,12 @@ async function askQuestion(question, { chat = null, hours = 72 } = {}) {
     return { answer: 'לא נמצאו הודעות רלוונטיות בטווח הזמן שנבחר.', scope: scopeLabel, count: 0 };
   }
   const totalRows = rows.length;
-  rows = await router.filterRows(rows, `אני עונה על השאלה: "${question}". צריך רק הודעות שיכולות לעזור לענות עליה.`, (r) => `${r.chat_name ? `[${r.chat_name}] ` : ''}${r.sender_name}: ${r.content}`);
+  rows = await router.filterRows(rows, `אני עונה על השאלה: "${question}". צריך רק הודעות שיכולות לעזור לענות עליה.`, (r) => `${r.chat_name ? `[${r.chat_name}] ` : ''}${displayName(r.sender_name)}: ${r.content}`);
 
   const lineOf = (r) => {
     const date = new Date((r.timestamp || 0) * 1000).toLocaleString('he-IL', { timeZone: events.TZ });
     const chatTag = r.chat_name ? `[${r.chat_name}] ` : '';
-    return `${chatTag}[${date}] ${r.sender_name}: ${r.content}`;
+    return `${chatTag}[${date}] ${displayName(r.sender_name)}: ${collapseEmoji(r.content)}`;
   };
   // People named in the question ("אמא", "דני") -> their messages and chats count more.
   const named = await memory.peopleNamedIn(question).catch(() => []);
@@ -624,7 +533,7 @@ async function askQuestion(question, { chat = null, hours = 72 } = {}) {
     return b;
   };
   const knownPeek = chat ? '' : await memory.generalContext({ question }).catch(() => '');
-  const knownBase = chat ? await memory.contextFor(chat).catch(() => '') : knownPeek;
+  const knownBase = chat ? await memory.contextFor(chat, { rows, local: Boolean(chat.local_only) }).catch(() => '') : knownPeek;
   // Saved time-block summaries of the same period give the model the bigger picture (no extra model calls).
   const scopeChats = chat ? [chat] : (await db.getSelectedChats()).filter((c) => !c.local_only);
   let periodText = '';
@@ -652,81 +561,30 @@ async function askQuestion(question, { chat = null, hours = 72 } = {}) {
   return { answer, scope: scopeLabel, count: totalRows, provider };
 }
 
-// Build a per-person profile of who's active in a chat, grounded in each person's own quoted
-// messages (avoids dumping the whole mixed chat log at once, which small local models tend to
-// hallucinate over). hours = 0 means "all time".
-async function profileChatMembers(chat, { hours = 0, maxMembers = 8 } = {}) {
-  const since = hours ? Math.floor(Date.now() / 1000) - hours * 3600 : 0;
-  const rangeLabel = hours ? `${hours} השעות האחרונות` : 'כל הזמן';
-  const senders = await db.getSenderStats(chat.chat_id, since, maxMembers);
-  if (!senders.length) {
-    return { chat_name: chat.name || chat.chat_id, range_label: rangeLabel, members: [] };
-  }
-
+// Who takes part in a chat: names and counts from the messages, and what each one wrote about themselves in this chat, where the
+// owner turned that on (knowledge.js). No model describes anybody.
+async function profileChatMembers(chat, { maxMembers = 12 } = {}) {
   const fmtDate = (ts) => new Date(ts * 1000).toLocaleDateString('he-IL', { timeZone: events.TZ });
   const members = [];
-  for (const s of senders) {
-    let profile = null;
-    if (s.count >= 3) {
-      const msgs = await db.getMessagesBySender(chat.chat_id, s.sender_id, since, 40);
-      const quotes = msgs.map((m) => `- ${m.content}`).join('\n');
-      try {
-        const response = await openai.chat.completions.create({
-          model: LLM_MODEL,
-          messages: [
-            {
-              role: 'system',
-              content: 'אתה עוזר שכותב פרופיל קצר של אדם בהתבסס על הודעות אמיתיות שהוא כתב בקבוצת וואטסאפ. תשובה של 2-3 משפטים בלבד, בעברית, בגוף שלישי, בלי להמציא מידע שלא מופיע בהודעות.',
-            },
-            {
-              role: 'user',
-              content: `להלן ${msgs.length} הודעות אמיתיות שכתב/ה "${s.sender_name}" בקבוצה "${chat.name || chat.chat_id}":\n\n${quotes}\n\nכתוב פרופיל קצר: על מה האדם מדבר בדרך כלל, מה הסגנון שלו, ומה אפשר ללמוד עליו מההודעות.`,
-            },
-          ],
-          max_tokens: 200,
-          stop: STOP_SEQUENCES,
-        });
-        profile = sanitizeModelOutput(response.choices?.[0]?.message?.content) || null;
-      } catch (err) {
-        logError(`Profile generation failed for ${s.sender_name}:`, err.message);
-      }
-    }
-    if (profile) {
-      await db
-        .upsertPersonProfile({
-          chat_id: chat.chat_id,
-          sender_id: s.sender_id,
-          sender_name: s.sender_name || s.sender_id,
-          profile_text: profile,
-          message_count: s.count,
-          first_seen: s.first_seen,
-          last_seen: s.last_seen,
-        })
-        .catch((err) => logError(`upsertPersonProfile failed for ${s.sender_name}:`, err.message));
-    }
-    members.push({
-      sender_name: s.sender_name || s.sender_id,
-      count: s.count,
-      first_seen: fmtDate(s.first_seen),
-      last_seen: fmtDate(s.last_seen),
-      profile,
-    });
+  for (const s of await db.getSenderStats(chat.chat_id, 0, maxMembers)) {
+    const scope = await knowledge.scope('contact', s.sender_id).catch(() => null);
+    const facts = scope?.enabled ? (await knowledge.list('contact', scope.id)).filter((f) => !f.chat_id || f.chat_id === chat.chat_id) : [];
+    members.push({ sender_name: displayName(s.sender_name), count: s.count, first_seen: fmtDate(s.first_seen), last_seen: fmtDate(s.last_seen), id: scope?.id || null, enabled: Boolean(scope?.enabled), facts: facts.map((f) => f.text) });
   }
-
-  return { chat_name: chat.name || chat.chat_id, range_label: rangeLabel, members };
+  return { chat_name: chatTitle(chat), members };
 }
 
 // Per-chat chat box with memory: grounds each answer in recent messages, the user's own notes
-// about the chat, and previously-learned person profiles, and keeps a running conversation
+// about the chat, and sourced facts (memory.js), and keeps a running conversation
 // history (in chat_qa) so follow-up questions have context instead of starting from scratch.
 async function chatWithMemory(chat, question, { hours = 168 } = {}) {
   const since = Math.floor(Date.now() / 1000) - hours * 3600;
   let rows = await db.getMessagesSince(chat.chat_id, since, 1200);
   if (rows.length < 5) rows = await db.getRecentMessages(chat.chat_id, HISTORY_LIMIT);
-  const memText = await memory.contextFor(chat).catch(() => '');
+  const memText = await memory.contextFor(chat, { rows, local: Boolean(chat.local_only) }).catch(() => '');
   const prior = await db.getChatQa(chat.chat_id, 16);
   const priorTurns = prior.map((t) => ({ role: t.role, content: String(t.content).slice(0, 600) }));
-  const lineOf = (r) => `[00.00.0000, 00:00] ${r.sender_name}: ${r.content}`;
+  const lineOf = (r) => `[00.00.0000, 00:00] ${displayName(r.sender_name)}: ${r.content}`;
   let used = 0;
   const { text } = await llmText({
     task: 'chat box',
@@ -739,15 +597,16 @@ async function chatWithMemory(chat, question, { hours = 168 } = {}) {
         budget.historyBudget({ answerTokens: 600, fixedText: memText + priorTurns.map((t) => t.content).join(' ') + question, context: ctx }));
       used = fit.length;
       return [
-        { role: 'system', content: [`אתה עוזר אישי שמכיר את קבוצת הוואטסאפ "${chat.name || chat.chat_id}" ועונה בעברית, בקצרה ובדיוק, בהתבסס על ההודעות, ההערות והפרופילים שסופקו לך. אם אין לך תשובה מהמידע הזה, אמור זאת בבירור ואל תמציא.`, memText.trim()].filter(Boolean).join('\n\n') },
-        { role: 'user', content: `להלן ${fit.length} הודעות מהקבוצה:\n\n${fit.length ? formatHistoryForPrompt(fit) : '(אין הודעות שמורות)'}` },
+        { role: 'system', content: [`אתה עוזר אישי שמכיר את ${chat.is_group ? 'קבוצת הוואטסאפ' : 'שיחת הוואטסאפ'} "${chatTitle(chat)}" ועונה בעברית, בקצרה ובדיוק, בהתבסס על ההודעות וההערות שסופקו לך. אל תסיק מין, קרבה או תפקיד שלא נכתבו. אם אין לך תשובה מהמידע הזה, אמור זאת בבירור ואל תמציא.`, memText.trim()].filter(Boolean).join('\n\n') },
+        { role: 'user', content: `להלן ${fit.length} הודעות מהשיחה:\n\n${fit.length ? formatHistoryForPrompt(fit) : '(אין הודעות שמורות)'}` },
         { role: 'assistant', content: 'קיבלתי, ראיתי את ההודעות. מה תרצה לדעת?' },
         ...priorTurns,
         { role: 'user', content: question },
       ];
     },
   });
-  const answer = text || 'לא התקבלה תשובה מהמודל.';
+  if (!text) throw new LlmError('empty'); // an empty answer must not become part of this chat's memory
+  const answer = text;
 
   await db.addChatQa(chat.chat_id, 'user', question).catch((err) => logError('addChatQa (user) failed:', err.message));
   await db.addChatQa(chat.chat_id, 'assistant', answer).catch((err) => logError('addChatQa (assistant) failed:', err.message));
@@ -790,7 +649,8 @@ async function ensureListening(chat) {
 }
 
 // Things I marked as done in her card ("seen and done") disappear and stay hidden for 7 days.
-const normLove = (t) => String(t || '').replace(/[^\p{L}\p{N}]/gu, '');
+const partner = require('./partner');
+const normLove = partner.norm;
 async function loveDoneList() {
   const cut = Math.floor(Date.now() / 1000) - 7 * 86400;
   return JSON.parse((await db.getSetting('love_done')) || '[]').filter((d) => d.at > cut);
@@ -799,9 +659,14 @@ const isLoveDone = (text, done) => {
   const n = normLove(text);
   return Boolean(n) && done.some((d) => d.n === n || (n.length > 8 && d.n.length > 8 && (d.n.includes(n) || n.includes(d.n))));
 };
-async function applyLoveDone(result) {
-  if (!result || !result.configured) return result;
+// Everything the screens get goes through here: the name is read again each time (it may have been changed since the last
+// check), and fields that an older version copied from the prompt are left out (partner.js).
+async function applyLoveDone(state) {
+  if (!state || !state.configured) return state;
   const done = await loveDoneList();
+  const chat = state.chat_rowid ? await db.getChatByRowid(state.chat_rowid).catch(() => null) : null;
+  const result = partner.view(state, { chat_name: chat?.name || (await db.getSetting('partner_name')) || null, male: (await db.getSetting('partner_gender')) === 'male' });
+  if (chat) result.chat_id = chat.chat_id;
   return {
     ...result,
     wants: (result.wants || []).filter((w) => !isLoveDone(w, done)),
@@ -828,7 +693,7 @@ async function analyzeLove(opts = {}) {
   } catch (err) {
     logError('Partner analysis failed:', err.message);
     const cached = JSON.parse((await db.getSetting('love_analysis')) || 'null');
-    if (cached && cached.configured) return { ...(await applyLoveDone(cached)), stale_error: budget.isContextError(err) ? 'השיחה ארוכה מדי למודל - מוצג המידע האחרון' : 'הבדיקה האחרונה נכשלה - מוצג המידע האחרון' };
+    if (cached && cached.configured) return { ...(await applyLoveDone(cached)), parse_error: undefined, stale_error: budget.isContextError(err) ? 'השיחה ארוכה מדי למודל - מוצג המידע האחרון' : 'הבדיקה האחרונה נכשלה - מוצג המידע האחרון' };
     throw err;
   }
 }
@@ -837,7 +702,7 @@ async function analyzeLove(opts = {}) {
 // with only the messages that arrived since the last check - so the request to the model stays
 // small no matter how long the chat gets, and an open request is never forgotten just because
 // it's old. A big backlog (bot was off) is read in parts, oldest first.
-const LOVE_V = 4;
+const LOVE_RETRY_SEC = 30 * 60;       // after a failed check of the same messages, wait before asking the model again by itself
 const LOVE_KEEP_DAYS = 21;            // an open request nobody mentioned for 3 weeks drops off
 // How to speak about the partner (the user picks בן זוג / בת זוג in the settings).
 async function partnerWords() {
@@ -854,14 +719,17 @@ async function analyzeLoveNow({ force = false } = {}) {
   const w = await partnerWords();
   const nowS = Math.floor(Date.now() / 1000);
   let state = JSON.parse((await db.getSetting('love_analysis')) || 'null');
-  // The older card format (v3) becomes the starting state - nothing open is lost.
-  if (state && state.v === 3 && state.chat_rowid === chat.rowid) state = { ...state, v: LOVE_V, since: {} };
-  if (!state || state.v !== LOVE_V || state.chat_rowid !== chat.rowid) state = null;
+  if (!state || !state.configured || state.chat_rowid !== chat.rowid) state = null;
+  // An older card format becomes the starting state: open items are kept, copied instructions are not, and the last 72 hours are
+  // read again, because "waiting for a reply" of those versions had no message behind it.
+  else if (state.v !== partner.VERSION) state = { ...partner.sanitizeState(state), v: partner.VERSION, newest_ts: Math.min(state.newest_ts || 0, nowS - 72 * 3600) };
+  else state = partner.sanitizeState(state);
 
   const lastRows = await db.getMessagesSince(chat.chat_id, 0, 1);
   const lastPrivate = lastRows[lastRows.length - 1] || null;
   const newestTs = lastPrivate?.timestamp || 0;
   if (state && !force && state.newest_ts === newestTs) return applyLoveDone(state);
+  if (state?.failed && !force && state.failed.newest === newestTs && nowS - state.failed.at < LOVE_RETRY_SEC) return applyLoveDone(state);
 
   // Which messages to read: new ones since the last check; first time - the last 72 hours;
   // "check again" with nothing new - the last 40 messages again.
@@ -871,10 +739,9 @@ async function analyzeLoveNow({ force = false } = {}) {
   else fresh = (await db.getRecentMessages(chat.chat_id, 40)) || [];
 
   const base = {
-    v: LOVE_V, configured: true, chat_rowid: chat.rowid, chat_name: chat.name,
-    wants: [], tasks: [], lists: [], learned: [], since: {}, needs_reply: false, reply_about: null, suggested_reply: null,
-    ...(state || {}),
+    ...partner.emptyState(), ...(state || {}), configured: true, chat_rowid: chat.rowid, chat_name: chat.name,
   };
+  delete base.failed; delete base.parse_error;
   if (!fresh.length) {
     const empty = { ...base, newest_ts: newestTs, computed_at: nowS, last_message: null };
     await db.setSetting('love_analysis', JSON.stringify(empty));
@@ -886,92 +753,50 @@ async function analyzeLoveNow({ force = false } = {}) {
     const text = String(r.content || '').replace(/‏/g, '').trim();
     return `[${date}] ${r.from_me ? 'אני' : w.pron}: ${text.includes('\n') ? `\n${text}\n` : text}`;
   };
-  const known = await memory.contextFor(chat).catch(() => '');
+  const known = await memory.contextFor(chat, { rows: fresh, local: Boolean(chat.local_only) }).catch(() => '');
   const doneBefore = await loveDoneList();
   const doneText = doneBefore.length
     ? `\n\nדברים שכבר סימנתי שביצעתי (אל תחזיר אותם, אלא אם ${w.pron} ${w.asked} שוב אחרי הסימון):\n${doneBefore.slice(-25).map((d) => `- ${d.text} (סומן ${new Date(d.at * 1000).toLocaleString('he-IL', { timeZone: events.TZ })})`).join('\n')}`
     : '';
-  const clean = (x) => String(x || '').replace(/‏/g, '').trim();
   const norm = normLove;
 
   // Parts that fit even the local model, oldest first (at most 6 per check; the rest next time).
-  const fixed = known + doneText + JSON.stringify(base).slice(0, 3000);
-  const room = budget.historyBudget({ answerTokens: 1100, fixedText: fixed, context: budget.CONTEXT_TOKENS }) - 900;
-  const parts = [];
-  let cur = []; let used = 0;
-  for (const r of fresh) {
-    const t = budget.estTokens(fmt(r)) + 1;
-    if (cur.length && used + t > room) { parts.push(cur); cur = []; used = 0; }
-    cur.push(r); used += t;
-  }
-  if (cur.length) parts.push(cur);
-
-  let st = base;
-  let parseError;
-  for (const part of parts.slice(0, 6)) {
+  budget.setLocalContext(await ai.contextOf(ai.main).catch(() => null));
+  const context = budget.CONTEXT_TOKENS - budget.reasoningTokens(ai.main);
+  const answerTokens = Math.min(1100, budget.ANSWER_TOKENS);
+  const knownShort = known.slice(0, Math.floor(context / 3)); // characters: about a sixth of the context
+  const room = Math.max(300, budget.historyBudget({ answerTokens, fixedText: knownShort + doneText + JSON.stringify([base.wants, base.tasks, base.lists]).slice(0, 3000), context }) - 1200);
+  const parts = partner.splitParts(fresh, fmt, room, budget.estTokens);
+  const readable = parts.slice(0, 6);
+  const { state: st, learned: learnedNew, error } = await partner.readParts({ ...base, newest_ts: state ? base.newest_ts : fresh[0].timestamp - 1 }, readable, async (part, now) => {
     const before = await db.getMessagesBetween(chat.chat_id, part[0].timestamp - 3 * 86400, part[0].timestamp, 3000).then((x) => x.slice(-8)).catch(() => []);
-    const stateNow = { wants: st.wants, tasks: st.tasks.map((t) => ({ text: t.text, due: t.due || null, due_date: t.due_date || null, due_time: t.due_time || null })), lists: st.lists, needs_reply: st.needs_reply, reply_about: st.reply_about };
-    const prompt = `אני מנהל רשימה של מה ש${w.title} "${w.name || chat.name}" ${w.needs} ממני, מתוך השיחה הפרטית בינינו. "אני" = אני, "${w.pron}" = ${w.pron}.${known}
-
-המצב הנוכחי (מה שנשאר פתוח עד עכשיו):
-${JSON.stringify(stateNow, null, 1)}
-${before.length ? `\nכמה הודעות קודמות להקשר (כבר טופלו):\n${before.map(fmt).join('\n')}\n` : ''}
-הודעות חדשות:
-${part.map(fmt).join('\n')}${doneText}
-
-עדכן את המצב לפי ההודעות החדשות והחזר JSON בלבד, את המצב המלא אחרי העדכון:
-{"wants":["מה ${w.pron} ${w.wants} ממני - משפט קצר"],
- "tasks":[{"text":"משימה שאני צריך לבצע","due":"מתי במילים או null","due_date":"YYYY-MM-DD או null","due_time":"HH:MM או null"}],
- "lists":[{"title":"שם הרשימה","items":["פריט","פריט"]}],
- "learned":["רק דבר קבוע וחדש שלמדתי ${w.about} מההודעות החדשות - משפט קצר, רק עובדות שנאמרו"],
- "needs_reply":true/false,"reply_about":"על מה אני צריך לענות ${w.to}, או null","suggested_reply":"הצעה קצרה וחמה לתשובה, או null"}
-
-כללים:
-- שמור כל דבר פתוח מהמצב הנוכחי. הסר רק מה שבוצע או בוטל לפי ההודעות (למשל כתבתי "קניתי", ${w.pron} ${w.wrote} "עזוב, לא צריך").
-- הוסף בקשות ומשימות חדשות. אל תכפיל דבר שכבר קיים.
-- רשימות (פריטים בשורות נפרדות, ציוד, קניות) - העתק את כל הפריטים כפי שנכתבו. רשימה חדשה באותו שם מחליפה את הישנה. אם יש רשימת ציוד/קניות - הוסף גם משימה להכין לפיה.
-- needs_reply לפי סוף השיחה: אם ההודעה האחרונה שלי וסגרה את העניין - false.
-- אל תמציא דברים שלא נאמרו.`;
+    const prompt = partner.buildPrompt({ st: now, part, before: before.map((r) => ({ ...r, content: String(r.content || '').slice(0, 200) })), fmt, w, name: w.name || chat.name || '', known: knownShort, doneText });
     const { text } = await llmText({
       task: 'Partner update',
       localOnly: Boolean(chat.local_only),
       privateLocal: Boolean(chat.local_only),
       sensitive: true,
-      maxTokens: 1100,
+      json: true,
+      whole: true,
+      check: partner.answerCheck(),
+      maxTokens: answerTokens,
       build: () => [
-        { role: 'system', content: `אתה עוזר אישי שמכיר היטב את ${w.title} ועוזר לי לא לפספס שום דבר ${w.from}. מדויק, בעברית, JSON תקין בלבד.` },
+        { role: 'system', content: `אתה עוזר אישי שעוזר לי לא לפספס שום דבר ${w.from}. מדויק, בעברית, רק מה שנאמר בהודעות, JSON תקין בלבד.` },
         { role: 'user', content: prompt },
       ],
     });
-    const parsed = events.parseJsonLoose(text || '');
-    if (!parsed) { parseError = 'המודל לא החזיר תשובה תקינה'; break; }
-    const since = { ...(st.since || {}) };
-    const stamp = (t) => { const n = norm(t); if (n && !since[n]) since[n] = part[part.length - 1].timestamp; return t; };
-    const wants = (Array.isArray(parsed.wants) ? parsed.wants : []).map(clean).filter(Boolean).slice(0, 10).map(stamp);
-    const tasks = (Array.isArray(parsed.tasks) ? parsed.tasks : [])
-      .map((t) => (typeof t === 'string' ? { text: t, due: null } : t)).filter((t) => t && t.text)
-      .map((t) => ({ text: clean(t.text), due: t.due && t.due !== 'null' ? clean(t.due) : null, due_date: t.due_date && t.due_date !== 'null' ? t.due_date : null, due_time: t.due_time && t.due_time !== 'null' ? t.due_time : null }))
-      .slice(0, 10).map((t) => { stamp(t.text); return t; });
-    const lists = (Array.isArray(parsed.lists) ? parsed.lists : [])
-      .map((l) => ({ title: clean(l?.title) || 'רשימה', items: (Array.isArray(l?.items) ? l.items : []).map(clean).filter(Boolean).slice(0, 40) }))
-      .filter((l) => l.items.length).slice(0, 4);
-    lists.forEach((l) => stamp(`רשימה: ${l.title}`));
-    const learnedNew = (Array.isArray(parsed.learned) ? parsed.learned : []).map(clean).filter((x) => x.length > 4).slice(0, 6);
-    st = {
-      ...st, wants, tasks, lists, since,
-      learned: [...learnedNew, ...(st.learned || [])].filter((x, i, a) => a.findIndex((y) => norm(y) === norm(x)) === i).slice(0, 8),
-      needs_reply: parsed.needs_reply === true || parsed.needs_reply === 'true',
-      reply_about: parsed.reply_about && parsed.reply_about !== 'null' ? clean(parsed.reply_about) : null,
-      suggested_reply: parsed.suggested_reply && parsed.suggested_reply !== 'null' ? clean(parsed.suggested_reply) : null,
-      newest_ts: part[part.length - 1].timestamp,
-    };
-    if (learnedNew.length) {
-      await memory.rememberAboutPerson(LOVE_PHONE || part.find((r) => !r.from_me)?.sender_id, learnedNew, { chat, names: [...LOVE_NAME_PATTERNS, chat.name].filter(Boolean) })
-        .catch((err) => logError('Saving what was learned about her failed:', err.message));
-    }
+    return text;
+  }, budget.isContextError);
+  if (learnedNew.length) {
+    st.learned = [...learnedNew, ...st.learned].filter((x, i, a) => a.findIndex((y) => norm(y) === norm(x)) === i).slice(0, 8);
+    await memory.rememberAboutPerson(LOVE_PHONE || fresh.find((r) => !r.from_me)?.sender_id, learnedNew, { chat, names: [...LOVE_NAME_PATTERNS, chat.name].filter(Boolean) })
+      .catch((err) => logError('Saving what was learned about her failed:', err.message));
   }
+  if (error) log(`Partner check stopped: ${error.code || error.name || 'error'}`); // the reason only, never the text
+  const parseError = error ? (partner.BAD_ANSWER.has(error.code) ? 'המודל לא החזיר תשובה תקינה, ולכן לא נוסף ממנה כלום' : 'הבדיקה האחרונה לא הסתיימה - מוצג המידע שנאסף עד עכשיו') : undefined;
 
   // Old open items nobody mentioned for 3 weeks drop off.
+  st.pending = st.pending.filter((p) => p.ts >= nowS - LOVE_KEEP_DAYS * 86400);
   const tooOld = (t) => (st.since?.[norm(t)] || nowS) < nowS - LOVE_KEEP_DAYS * 86400;
   st.wants = st.wants.filter((w) => !tooOld(w));
   st.tasks = st.tasks.filter((t) => !tooOld(t.text));
@@ -982,8 +807,9 @@ ${part.map(fmt).join('\n')}${doneText}
   const lastMsg = lastPrivate ? { from_me: Boolean(lastPrivate.from_me), timestamp: lastPrivate.timestamp, text: String(lastPrivate.content).slice(0, 200) } : null;
   const result = {
     ...st,
-    // a failed part keeps the old state but still moves on next time only after a good answer
-    newest_ts: parseError ? (state?.newest_ts || 0) : (parts.length > 6 ? st.newest_ts : newestTs),
+    // the next check starts after the last message that was really read
+    newest_ts: error || parts.length > readable.length ? st.newest_ts : newestTs,
+    ...(error ? { failed: { at: nowS, newest: newestTs } } : {}),
     computed_at: nowS,
     last_message: lastMsg,
     parse_error: parseError,
@@ -1012,17 +838,31 @@ function taskKey(scope, text) {
   return `${scope}|${String(text).replace(/[^\p{L}\p{N}]/gu, '').slice(0, 40)}`;
 }
 
-// Tasks found by the bot go to "suggested" - you add them to your list with one click.
+// Tasks found by the bot go to "suggested" - you add them to your list with one click. One that is on the list already for this
+// chat, in other words, is not suggested again; another date or another amount is another task.
 async function suggestTasks(tasks, { origin, chat_id = null, chat_name = null, message_id = null }) {
+  const known = tasks?.length ? (await db.listTasks().catch(() => [])).filter((x) => x.chat_id === chat_id) : [];
   for (const t of tasks || []) {
-    if (!t?.text) continue;
+    if (!t?.text || known.some((x) => (!t.due_at || !x.due_at || x.due_at === t.due_at) && sameRequest(x.text, t.text))) continue;
+    known.push({ text: t.text, due_at: t.due_at || null });
     await db
       .addTask({ text: t.text, due_at: t.due_at || null, status: 'suggested', origin, chat_id, chat_name, message_id, dedup_key: taskKey(chat_id || origin, t.text) })
       .catch((err) => logError('addTask failed:', err.message));
   }
 }
 
-async function analyzeUnknown({ force = false, hours = 168 } = {}) {
+/** The saved result with today's names, and without fields an older version copied from the prompt. */
+async function analyzeUnknown(opts) {
+  const r = await analyzeUnknownNow(opts);
+  const people = [];
+  for (const p of r.people || []) {
+    const chat = await db.getChatByRowid(p.rowid).catch(() => null);
+    people.push({ ...p, name: chat?.name || p.name, who: partner.cleanField(p.who), wants: partner.cleanField(p.wants) });
+  }
+  return { ...r, people };
+}
+const UNKNOWN_V = 2; // results of older versions guessed "waiting" from who wrote last: they are made again
+async function analyzeUnknownNow({ force = false, hours = 168 } = {}) {
   const list = await db.listUnknownChats();
   const since = Math.floor(Date.now() / 1000) - hours * 3600;
   const people = [];
@@ -1035,9 +875,9 @@ async function analyzeUnknown({ force = false, hours = 168 } = {}) {
     people.push({ chat: c, rows });
   }
   const cached = JSON.parse((await db.getSetting('unknown_analysis')) || 'null');
-  if (!force && cached && cached.newest_ts === newest && Date.now() / 1000 - cached.computed_at < 6 * 3600) return cached;
+  if (!force && cached && cached.v === UNKNOWN_V && cached.newest_ts === newest && Date.now() / 1000 - cached.computed_at < 6 * 3600) return cached;
 
-  const base = { newest_ts: newest, computed_at: Math.floor(Date.now() / 1000), count: people.length, people: [] };
+  const base = { v: UNKNOWN_V, newest_ts: newest, computed_at: Math.floor(Date.now() / 1000), count: people.length, people: [] };
   if (!people.length) {
     await db.setSetting('unknown_analysis', JSON.stringify(base));
     return base;
@@ -1052,33 +892,39 @@ async function analyzeUnknown({ force = false, hours = 168 } = {}) {
     sensitive: true,
     maxTokens: 900,
     temperature: 0.1,
+    json: true,
+    check: (t) => (Array.isArray(events.parseJsonLoose(t)?.people) ? null : 'bad_json'),
     build: (ctx) => {
       const per = Math.floor((budget.historyBudget({ answerTokens: 900, context: ctx }) - 600) / people.length);
-      const blocks = people.map((p, i) => `### איש קשר ${i + 1}: ${p.chat.name || p.chat.chat_id}\n${budget.fitNewest(p.rows, lineOf, per).map(lineOf).join('\n')}`);
+      const blocks = people.map((p, i) => `### איש קשר ${i + 1}: ${chatTitle(p.chat)}\n${budget.fitNewest(p.rows, lineOf, per).map(lineOf).join('\n')}`);
       return [
         { role: 'system', content: 'אתה עוזר אישי שמסכם פניות ממספרים לא מוכרים. קצר, מדויק, בעברית, JSON תקין בלבד.' },
         { role: 'user', content: `היום ${today.date}. אלה שיחות פרטיות עם מספרים שלא שמורים אצלי בטלפון (${hours / 24} ימים אחרונים). "אני" = אני.
 
 ${blocks.join('\n\n')}
 
-לכל איש קשר, החזר JSON בלבד:
-{"people":[{"index":1,"who":"מי זה כנראה (לפי מה שכתוב, בלי להמציא) או null","wants":"מה הוא רוצה ממני - משפט אחד","needs_reply":true/false,"tasks":[{"text":"מה אני צריך לעשות","due_date":"YYYY-MM-DD או null","due_time":"HH:MM או null"}]}]}` },
+החזר JSON בלבד, במבנה {"people":[]}, עם פריט אחד לכל איש קשר. השדות של פריט:
+- index: מספר איש הקשר.
+- who: מי זה, רק אם זה כתוב בהודעות. אחרת null.
+- wants: מה נכתב שרוצים ממני, במשפט אחד. אחרת null.
+- tasks: רשימה של מה שאני צריך לעשות. לכל אחת text, ואם נאמר מועד גם due_date בצורת שנה-חודש-יום ו-due_time. בלי משימות: רשימה ריקה.` },
       ];
     },
-  });
+  }).catch((err) => { if (partner.BAD_ANSWER.has(err.code)) return { text: '' }; throw err; });
   const parsed = events.parseJsonLoose(unkText || '');
   const out = [];
   for (const [i, p] of people.entries()) {
-    const r = (parsed?.people || []).find((x) => Number(x.index) === i + 1) || {};
+    const r = (Array.isArray(parsed?.people) ? parsed.people : []).find((x) => Number(x?.index) === i + 1) || {};
     const last = p.rows[p.rows.length - 1];
-    const tasks = events.normalizeTasks({ tasks: (r.tasks || []).map((t) => ({ ...t, confidence: 1 })) });
+    const lastMine = p.rows.map((x) => Boolean(x.from_me)).lastIndexOf(true);
+    const tasks = events.normalizeTasks({ tasks: (Array.isArray(r.tasks) ? r.tasks : []).map((t) => ({ ...(t && typeof t === 'object' ? t : {}), text: partner.cleanField(typeof t === 'string' ? t : t?.text), confidence: 1 })) });
     await suggestTasks(tasks, { origin: 'unknown', chat_id: p.chat.chat_id, chat_name: p.chat.name });
     out.push({
       rowid: p.chat.rowid,
-      name: p.chat.name || p.chat.chat_id,
-      who: r.who && r.who !== 'null' ? r.who : null,
-      wants: r.wants && r.wants !== 'null' ? r.wants : null,
-      needs_reply: typeof r.needs_reply === 'boolean' ? r.needs_reply : r.needs_reply === 'true' ? true : r.needs_reply === 'false' ? false : !last.from_me,
+      name: chatTitle(p.chat),
+      who: partner.cleanField(r.who),
+      wants: partner.cleanField(r.wants),
+      needs_reply: p.rows.slice(lastMine + 1).some((x) => partner.asksSomething(x.content)), // a real request after my last message, not a guess
       tasks: tasks.map((t) => t.text),
       last_at: last.timestamp,
       count: p.rows.length,
@@ -1090,7 +936,7 @@ ${blocks.join('\n\n')}
 }
 
 // =====================================================================
-// All chats list, history backfill, and work chats (e.g. "שמשון")
+// All chats list, history backfill, and work chats (e.g. "עבודה")
 // =====================================================================
 
 let waClient = null;
@@ -1100,32 +946,30 @@ const chatIdOf = (c) => (typeof c.id === 'string' ? c.id : c.id?._serialized) ||
 // so groups without new messages since the bot started still show up.
 // Baileys only: re-reads the phone's saved contact names (set in launchBaileys).
 let refreshWaContacts = null;
+let lastContactSync = null; // { at, ok, saved, named, error } - counts only, shown in the dashboard
+const { createContactSync } = require('./contacts');
+const contactSync = createContactSync({ db, refresh: () => refreshWaContacts() });
 async function syncAllChats({ refreshContacts = false } = {}) {
-  if (!waClient) return 0;
+  if (!waClient) return { count: 0, contacts: null };
   if (refreshWaContacts) {
     // WhatsApp sends the address book once, while linking. Ask again when we have none, or when the user pressed "sync".
-    const haveBook = (await db.listContacts().catch(() => [])).some((c) => c.saved);
-    if (refreshContacts || !haveBook) {
-      await refreshWaContacts()
-        .then(() => new Promise((r) => setTimeout(r, 1500))) // names arrive as events and are stored asynchronously
-        .then(async () => log(`Contacts refreshed: ${(await db.listContacts()).filter((c) => c.saved).length} saved names known.`))
-        .catch((e) => logError('Contacts refresh failed:', e.message));
-    }
-    await db.nameChatsFromContacts().catch((e) => logError('nameChatsFromContacts failed:', e.message));
+    lastContactSync = (await contactSync.run({ force: refreshContacts })) || lastContactSync;
+    if (lastContactSync?.error) logError('Contacts refresh failed:', lastContactSync.error);
+    else if (lastContactSync) log(`Contacts: ${lastContactSync.saved} saved names known, ${lastContactSync.named} chats named.`);
   }
   const all = await waClient.getAllChats();
   let n = 0;
   for (const c of all) {
     const chat_id = chatIdOf(c);
     if (!chat_id || chat_id === 'status@broadcast' || chat_id.endsWith('@newsletter') || chat_id.endsWith('@broadcast')) continue;
-    const is_group = Boolean(c.isGroup);
+    const is_group = typeof c.isGroup === 'boolean' ? c.isGroup : null;
     const name = c.name || c.formattedTitle || c.contact?.name || c.contact?.formattedName || null;
-    const is_unknown = !is_group && c.contact && typeof c.contact.isMyContact === 'boolean' ? !c.contact.isMyContact : null;
+    const is_unknown = chatType(chat_id, is_group) === 'direct' && c.contact && typeof c.contact.isMyContact === 'boolean' ? !c.contact.isMyContact : null;
     await db.upsertChat({ chat_id, name, is_group, last_message_at: Number(c.t) || 0, is_unknown }).catch(() => {});
     n += 1;
   }
   log(`Synced ${n} chats from WhatsApp`);
-  return n;
+  return { count: n, contacts: lastContactSync };
 }
 
 // Pulls recent history of one chat from WhatsApp (text + captions only) so the bot has context.
@@ -1182,9 +1026,9 @@ async function analyzeWorkChat(chat, { days = 21 } = {}) {
   const today = events.israelParts();
   const lineOf = (r) => {
     const p = events.israelParts(new Date(r.timestamp * 1000));
-    return `[${p.date} ${p.time}] ${r.from_me ? 'אני' : r.sender_name}: ${String(r.content).slice(0, 500)}`;
+    return `[${p.date} ${p.time}] ${r.from_me ? 'אני' : displayName(r.sender_name)}: ${collapseEmoji(r.content).slice(0, 500)}`;
   };
-  const known = await memory.contextFor(chat).catch(() => '');
+  const known = await memory.contextFor(chat, { rows, local: Boolean(chat.local_only) }).catch(() => '');
   const { text: workText } = await llmText({
     task: 'work schedule',
     localOnly: Boolean(chat.local_only),
@@ -1261,9 +1105,10 @@ ${fit.map(lineOf).join('\n')}
   return { jobs: jobs.length, added, updated, cancelled };
 }
 
-// WORK_CHATS="שמשון=שמשון" -> chat whose name contains the left side becomes a work chat with that prefix.
+// WORK_CHATS="עבודה=עבודה" -> chat whose name contains the left side becomes a work chat with that prefix. Empty = none:
+// a chat is never turned on by a name that is built into the code.
 async function applyWorkChatConfig() {
-  const spec = process.env.WORK_CHATS || 'שמשון=שמשון';
+  const spec = process.env.WORK_CHATS || '';
   for (const pair of spec.split(',').map((s) => s.trim()).filter(Boolean)) {
     const [pattern, prefix] = pair.split('=').map((s) => s.trim());
     const chat = await db.findAnyChatByName(pattern);
@@ -1432,8 +1277,7 @@ function parseImageAnalysis(raw) {
 
 async function analyzeImage(base64Data, mimetype) {
   try {
-    const response = await openai.chat.completions.create({
-      model: VISION_MODEL,
+    const answer = await roles.vision({
       temperature: 0,
       messages: [{
         role: 'user',
@@ -1445,15 +1289,16 @@ async function analyzeImage(base64Data, mimetype) {
       max_tokens: 350,
       stop: STOP_SEQUENCES,
     });
-    return parseImageAnalysis(response.choices?.[0]?.message?.content);
+    return parseImageAnalysis(answer);
   } catch (err) {
-    logError('Vision API call failed:', err.message);
-    return { description: '[שגיאה בזיהוי תמונה - שרת LM Studio לא הגיב]', kind: null };
+    logError('Picture not described:', err.message);
+    return { description: '[תמונה - בלי תיאור: אין כרגע מודל תמונות זמין]', kind: null };
   }
 }
 
 // Sort older images into the gallery (and drop ads from disk) - runs in the background queue.
 async function classifyExistingImages() {
+  if (!roles.media().images) return;
   const list = await db.listUnclassifiedImages(100);
   if (!list.length) return;
   log(`Classifying ${list.length} older image(s) for the gallery...`);
@@ -1587,10 +1432,14 @@ async function extractAndStoreEvents({ message_id, chat_id, chat_name, sender_na
   const context = previous
     .filter((r) => r.id !== message_id)
     .slice(-4)
-    .map((r) => `${r.sender_name}: ${String(r.content).slice(0, 300)}`);
+    .map((r) => `${displayName(r.sender_name)}: ${collapseEmoji(r.content).slice(0, 300)}`);
 
   const agent = router.forJob('extract');
-  const found = await events.extractEvents(agent?.client || openai, agent?.model || EXTRACT_MODEL, {
+  const worker = roles.via('tasks', { client: agent?.client || openai, model: agent?.model || ai.extract });
+  const sent = events.israelParts(new Date(timestamp * 1000)).date;
+  const found = await events.extractEvents(worker.client, worker.model, {
+    people: [...new Set(previous.filter((r) => !r.from_me).map((r) => r.sender_name).filter((n) => n && n !== 'אני' && n !== sender_name))],
+    confirmDate: roles.configured('entities') ? (date) => roles.confirmsDate({ text: content, date, sent }) : null,
     text: content,
     messageDate: new Date(timestamp * 1000),
     chatName: chat_name,
@@ -1644,8 +1493,6 @@ async function getOwnerId() {
 }
 
 async function notifyOwner(text, extra) {
-  // Paired phones (the phone app) get every notice too, as plain text; Telegram stays optional.
-  try { phoneLink.notify(phoneLinkLib.stripHtml(text)); } catch (err) { logError('Phone notice failed:', err.message); }
   if (!tg.isConfigured()) return;
   const id = await getOwnerId();
   if (!id) return;
@@ -1729,7 +1576,7 @@ async function sendChatPicker(chatId, prefix, title) {
   }
   const buttons = chats.map((c) => [
     {
-      text: `${prefix === 'mute' ? (c.muted ? '🔕 ' : '🔔 ') : c.is_group ? '👥 ' : '👤 '}${(c.name || c.chat_id).slice(0, 40)}`,
+      text: `${prefix === 'mute' ? (c.muted ? '🔕 ' : '🔔 ') : c.is_group ? '👥 ' : '👤 '}${chatTitle(c).slice(0, 40)}`,
       callback_data: `${prefix}:${c.rowid}`,
     },
   ]);
@@ -1746,7 +1593,7 @@ async function sendChatSummary(chatId, chatRowid) {
     await tg.sendMessage(chatId, `📋 סיכום "${chat.name}" (${result.label}):\n\n${result.content}`);
   } catch (err) {
     logError('Telegram summary failed:', err.message);
-    await tg.sendMessage(chatId, 'שגיאה ביצירת הסיכום - ייתכן ש-LM Studio לא זמין כרגע.');
+    await tg.sendMessage(chatId, err instanceof LlmError ? `לא נוצר סיכום: ${err.message}` : 'שגיאה ביצירת הסיכום - ייתכן שהמודל המקומי לא זמין כרגע.');
   }
 }
 
@@ -1780,9 +1627,9 @@ async function sendDailyDigest(chatId) {
   for (const c of active) {
     try {
       const result = await summarizeChat(c, { detail: 'full', fallbackToRecent: false });
-      if (result) await tg.sendMessage(chatId, `💬 ${c.name || c.chat_id} (${c.count} הודעות)\n\n${result.content}`);
+      if (result) await tg.sendMessage(chatId, `💬 ${chatTitle(c)} (${c.count} הודעות)\n\n${result.content}`);
     } catch (err) {
-      logError('Digest summary failed for', c.chat_id, err.message);
+      logError('Digest summary failed:', err.message);
     }
   }
 }
@@ -1805,7 +1652,7 @@ function startDigestScheduler() {
   }, 60 * 1000);
 }
 
-// Nightly: relearn each selected chat's active-member profiles from their full message history.
+// Nightly: read what is new in the groups and contacts whose memory the owner turned on (knowledge.js). Rules only, no model.
 function startProfileLearningScheduler() {
   setInterval(async () => {
     try {
@@ -1814,24 +1661,12 @@ function startProfileLearningScheduler() {
       if ((await db.getSetting('last_profile_learn_date')) === now.date) return;
       await db.setSetting('last_profile_learn_date', now.date);
 
-      const selected = await db.getSelectedChats();
-      if (!selected.length) return;
-      log(`Starting nightly member-profile learning for ${selected.length} chat(s)...`);
-      for (const chat of selected) {
-        try {
-          const result = await profileChatMembers(chat, { hours: 0 });
-          log(`Learned ${result.members.length} member profile(s) for "${result.chat_name}"`);
-          if (await memory.learnGroup(chat)) log(`Learned the character of "${result.chat_name}"`);
-        } catch (err) {
-          logError(`Profile learning failed for chat ${chat.chat_id}:`, err.message);
-        }
-      }
-      // People across ALL chats (the partner always, in depth).
-      await memory.learnPeople({ important: [LOVE_PHONE] }).catch((err) => logError('People learning failed:', err.message));
-      log('Nightly member-profile learning complete.');
-      await notifyOwner(`🌙 למידת אופי לילית הושלמה עבור ${selected.length} קבוצות מסומנות.`);
+      const r = await knowledge.collectAll({ onError: (err) => logError('Reading for the memory failed:', err.message) });
+      if (!r.scopes) return; // nothing is turned on
+      log(`Memory: ${r.added} new fact(s) from ${r.scopes} group(s) and contact(s)`);
+      if (r.added) await notifyOwner(`🌙 הזיכרון המקומי עודכן: ${r.added} עובדות חדשות. אפשר לעבור עליהן בדשבורד.`);
     } catch (err) {
-      logError('Profile learning scheduler error:', err.message);
+      logError('Memory scheduler error:', err.message);
     }
   }, 60 * 1000);
 }
@@ -2031,48 +1866,54 @@ const careApi = {
   removeLog: (id) => db.deleteCareLog(Number(id)),
 };
 
+/** Once: a nickname typed in an earlier version was saved for the partner card only. Give it to the person. */
+async function adoptPartnerName() {
+  if (await db.getSetting('partner_name_adopted')) return;
+  const [name, chatId] = [await db.getSetting('partner_name'), await db.getSetting('love_chat_id')];
+  if (name && chatId && !(await db.getAlias(chatId))) await db.setAlias(chatId, name);
+  if (chatId) await db.setSetting('partner_name_adopted', '1');
+}
+adoptPartnerName().catch((err) => logError('Partner name:', err.message));
+
 const partnerApi = {
   async get() {
     const chat = await getLoveChat().catch(() => null);
-    return { gender: (await db.getSetting('partner_gender')) || 'female', name: (await db.getSetting('partner_name')) || '', chat: chat ? { rowid: chat.rowid, chat_id: chat.chat_id, name: chat.name } : null };
+    const name = (chat && (await db.getAlias(chat.chat_id))) || (await db.getSetting('partner_name')) || '';
+    return { gender: (await db.getSetting('partner_gender')) || 'female', name, chat: chat ? { rowid: chat.rowid, chat_id: chat.chat_id, name: chat.name } : null };
   },
   search: (q) => db.searchPeople(q, 30),
   /** { id?: jid | null (null = remove), name?, gender? } */
   async set({ id, name, gender }) {
     if (gender !== undefined) await db.setSetting('partner_gender', gender === 'male' ? 'male' : 'female');
-    if (name !== undefined) await db.setSetting('partner_name', String(name || '').trim().slice(0, 40));
-    if (id === null) { await db.setSetting('love_chat_id', ''); await db.setSetting('love_analysis', 'null'); }
-    if (id) {
+    const oldChatId = (await db.getSetting('love_chat_id')) || null;
+    const oldName = (await db.getSetting('partner_name')) || '';
+    const typed = name === undefined ? undefined : String(name || '').trim().slice(0, 40);
+    const otherPerson = Boolean(id && oldChatId && !(await db.samePerson(id, oldChatId)));
+    // The screen sends the name field along when another person is picked: the old person's nickname must not move to the new one.
+    const nickname = otherPerson && typed === oldName ? '' : typed;
+    if (nickname !== undefined) await db.setSetting('partner_name', nickname);
+    if (id === null) { await db.setSetting('love_chat_id', ''); await db.setSetting('love_analysis', 'null'); await db.setSetting('partner_name', ''); }
+    else if (id !== undefined) {
       const jid = String(id);
-      if (!/^\d{6,16}@(s\.whatsapp\.net|c\.us)$/.test(jid)) throw new Error('איש הקשר לא תקין');
-      let chat = (await db.getChat(jid)) || (await db.getChat(jid.replace('@s.whatsapp.net', '@c.us'))) || (await db.getChat(jid.replace('@c.us', '@s.whatsapp.net')));
-      if (!chat) { await db.upsertChat({ chat_id: jid, name: name || null, is_group: 0, last_message_at: 0, is_unknown: null }); chat = await db.getChat(jid); }
+      if (!/^\d{6,16}@(s\.whatsapp\.net|c\.us|lid)$/.test(jid)) throw new Error('איש הקשר לא תקין');
+      let chat = await db.findPersonChat(jid);
+      if (!chat) { await db.upsertChat({ chat_id: jid, name: null, is_group: null, last_message_at: 0, is_unknown: null }); chat = await db.getChat(jid); }
       await db.setSetting('love_chat_id', chat.chat_id);
       await db.setSetting('love_analysis', 'null');
       await ensureListening(chat); // marking also copies the last 24 hours from the archive
     }
+    // The nickname belongs to the person, not to this card: every screen shows it, also after a restart (db.setAlias).
+    const chatId = id === null ? null : (await db.getSetting('love_chat_id')) || null;
+    if (chatId && nickname !== undefined && !(otherPerson && !nickname)) await db.setAlias(chatId, nickname);
     return this.get();
   },
 };
 
-// Backups of the work database (VACUUM INTO = a consistent copy while the app keeps running). Keeps the last 7.
-async function backupNow() {
-  const dir = dataPath('backups');
-  fs.mkdirSync(dir, { recursive: true });
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-  const file = path.join(dir, `work-${stamp}.db`);
-  fs.rmSync(file, { force: true }); // VACUUM INTO refuses to overwrite (two backups in the same second)
-  await db.backupTo(file);
-  const all = fs.readdirSync(dir).filter((f) => /^work-\d+\.db$/.test(f)).sort();
-  for (const old of all.slice(0, -7)) fs.rmSync(path.join(dir, old), { force: true });
-  const info = { at: Math.floor(Date.now() / 1000), file: path.basename(file), size: fs.statSync(file).size, ok: true };
-  await db.setSetting('last_backup', JSON.stringify(info));
-  log(`Backup saved: ${info.file}`);
-  return info;
-}
+// Daily local backups of the work database and of the memory (backups.js). Keeps the last 7 of each.
+const backupNow = require('./backups').createBackups({ dir: dataPath('backups'), db, knowledge, log }).run;
 setTimeout(async () => {
   const last = JSON.parse((await db.getSetting('last_backup').catch(() => null)) || 'null');
-  if (!last || Date.now() / 1000 - last.at > 86400) await backupNow().catch(async (e) => { logError('Backup failed:', e.message); await db.setSetting('last_backup', JSON.stringify({ at: Math.floor(Date.now() / 1000), ok: false, error: e.message })).catch(() => {}); });
+  if (!last || Date.now() / 1000 - last.at > 86400) await backupNow().catch((e) => logError('Backup failed:', e.message));
 }, 2 * 60 * 1000);
 setInterval(() => backupNow().catch((e) => logError('Backup failed:', e.message)), 24 * 3600 * 1000);
 
@@ -2100,34 +1941,26 @@ async function systemStatus() {
       if (s.state === 'no-runtime') problems.push({ level: 'bad', text: 'מנוע llama.cpp לא מותקן', fix: 'models', fix_label: 'התקנה' });
     }
   }
+  for (const r of roles.status().roles) {
+    if (r.value && (r.missing || r.last?.error)) problems.push({ level: 'warn', text: `המודל שנבחר לתפקיד "${r.label}" ${r.missing ? 'לא נמצא במחשב' : 'לא עבד בפעם האחרונה'}`, detail: r.last?.error || null, fix: 'agents', fix_label: 'בחירת מודל' });
+    else if (r.id === 'vision' && r.enabled && r.last?.error) problems.push({ level: 'warn', text: 'תיאור תמונות דולק, אבל אין מודל שיכול לעשות אותו', detail: r.last.error, fix: 'agents', fix_label: 'בחירת מודל' });
+  }
   for (const c of llm.status()) if (!c.ready) problems.push({ level: 'warn', text: `ספק הענן ${c.name} לא זמין כרגע`, detail: c.last_error, fix: 'cloud', fix_label: 'הגדרות ספקים' });
   if (!backup) problems.push({ level: 'warn', text: 'עוד לא נעשה גיבוי', fix: 'backup', fix_label: 'גבה עכשיו' });
   else if (!backup.ok) problems.push({ level: 'bad', text: 'הגיבוי האחרון נכשל', detail: backup.error, fix: 'backup', fix_label: 'נסה שוב' });
-  const pl = phoneLink.status();
-  if (pl.relay && pl.state !== 'online' && phoneDevices.list().length) problems.push({ level: 'warn', text: 'אין חיבור לשרת הממסר: אפליקציית הטלפון לא תגיע למחשב', fix: 'phone', fix_label: 'גישה מהטלפון' });
   if (tg.isConfigured() && !(await db.getSetting('telegram_owner_id'))) problems.push({ level: 'warn', text: 'בוט הטלגרם עוד לא אומת', fix: 'telegram', fix_label: 'חיבור טלגרם' });
   return {
-    whatsapp: { ...wa, last_message_at: lastMsg },
-    models: { engine: process.env.LOCAL_ENGINE || 'external', main: LLM_MODEL, agent: router.model, agent_jobs: router.jobs, servers: ai.servers, cloud: llm.status(), privacy: process.env.PRIVACY_MODE || 'hybrid' },
+    whatsapp: { ...wa, last_message_at: lastMsg, contacts: lastContactSync },
+    models: { engine: process.env.LOCAL_ENGINE || 'external', main: ai.main, agent: router.model, agent_jobs: router.jobs, servers: ai.servers, cloud: llm.status(), privacy: process.env.PRIVACY_MODE || 'hybrid' },
     storage: { work_db: size('whatsapp_history.db') + size('whatsapp_history.db-wal'), archive_db: size('archive.db') + size('archive.db-wal'), archive, data_dir: dataPath('') },
     backup,
-    phone: { ...pl, phones: phoneDevices.list().length },
     uptime_sec: Math.round(process.uptime()),
     memory_mb: Math.round(process.memoryUsage().rss / 2 ** 20),
     problems,
   };
 }
 
-// Phone app link: end-to-end encrypted through the relay (mobile/). Off until a relay address is set.
-const phoneLinkLib = require('./mobile/link');
-const phoneDevices = require('./mobile/devices').createDevices({ file: dataPath('mobile.json') });
-const phoneLink = phoneLinkLib.createLink({
-  devices: phoneDevices, relayUrl: process.env.MOBILE_RELAY_URL || '', port: Number(process.env.WEB_PORT || 3000),
-  log, logError, noticesFile: dataPath('mobile-notices.json'),
-});
-phoneLink.start();
-
-require('./web').startWebServer({ mobile: { link: phoneLink, devices: phoneDevices }, waLink: () => waLink, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models: { big: LLM_MODEL, extract: EXTRACT_MODEL, vision: VISION_MODEL }, llm, log, logError, careApi, partnerApi, localai, systemStatus, backupNow, notifyOwner });
+require('./web').startWebServer({ waLink: () => waLink, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models: () => ({ big: ai.main, extract: ai.extract, vision: ai.vision }), applyEngine, llm, log, logError, careApi, partnerApi, localai, roles, systemStatus, backupNow, notifyOwner });
 
 // Baileys path: resolves with a client of the same shape once this computer is linked and connected.
 function launchBaileys() {
@@ -2139,6 +1972,7 @@ function launchBaileys() {
     await archiveDb.exec('PRAGMA journal_mode = WAL;');
     const archive = createArchive({ db: archiveDb, mediaDir: dataPath('archive-media'), retentionDays: Number(process.env.ARCHIVE_DAYS) || DEFAULT_RETENTION_DAYS, log });
     const isMarked = async (chat_id) => parseListenFlags((await db.getChat(chat_id).catch(() => null))?.listen_mode).any;
+    const accountLink = require('./walink').createWaLink({ link: () => compat.link });
     const linkInfo = { asked: false, batches: 0, messages: 0, last: 0 };
     const keepImages = async (chat_id) => !!(await db.getChat(chat_id).catch(() => null))?.archive_images;
     const compat = createCompat({
@@ -2149,7 +1983,10 @@ function launchBaileys() {
       keepImages,
       knownContacts: await db.listContacts().catch(() => []),
       onContacts: (list) => db.upsertContacts(list),
-      onQr: () => { if (!linkInfo.asked) { linkInfo.asked = true; log('WhatsApp is not linked on this computer yet - waiting for linking from the dashboard.'); } },
+      onIdentity: (lid, phone) => db.linkIdentity(lid, phone),
+      onLinkState: (s) => accountLink.onState(s),
+      // The code itself goes to the linking screen of this computer only (walink.js) - never to the log.
+      onQr: (qr) => { accountLink.onQr(qr); if (!linkInfo.asked) { linkInfo.asked = true; log('WhatsApp is not linked on this computer yet - waiting for linking from the dashboard.'); } },
       // History comes once, right after linking: every chat goes into the chat list (so it can be marked), messages of
       // chats that are already marked go to the work DB, and compat has already put the rest in the 30-day archive.
       onHistory: async (h) => {
@@ -2168,8 +2005,10 @@ function launchBaileys() {
       },
     });
     waLink = {
-      status: () => ({ engine: 'baileys', state: compat.state, linked: compat.state === 'CONNECTED', needsLink: compat.link.needed, history: { batches: linkInfo.batches, messages: linkInfo.messages, idleSec: linkInfo.last ? Math.round((Date.now() - linkInfo.last) / 1000) : null } }),
-      pair: (phone) => compat.link.pair(phone),
+      status: () => ({ engine: 'baileys', state: compat.state, linked: compat.state === 'CONNECTED', needsLink: compat.link.needed, problem: compat.link.problem, history: { batches: linkInfo.batches, messages: linkInfo.messages, idleSec: linkInfo.last ? Math.round((Date.now() - linkInfo.last) / 1000) : null } }),
+      pair: (phone) => accountLink.pair(phone),
+      qr: () => accountLink.qr(),
+      showQr: () => accountLink.showQr(),
       archiveStats: () => archive.stats(),
       clearArchive: () => archive.clear(),
     };

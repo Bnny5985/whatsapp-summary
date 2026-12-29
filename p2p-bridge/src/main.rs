@@ -20,7 +20,7 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use iroh::{
-    Endpoint, PublicKey, RelayMode,
+    Endpoint, PublicKey, RelayMode, Watcher,
     endpoint::{Connection, VarInt, presets},
 };
 use serde_json::{Value, json};
@@ -140,6 +140,11 @@ async fn main() -> Result<()> {
 
 fn relay_url(endpoint: &Endpoint) -> Option<String> {
     endpoint.addr().relay_urls().next().map(|u| u.to_string())
+}
+
+/// Connected to a relay right now (the "online"/"offline" events only tell how startup went).
+fn is_online(endpoint: &Endpoint) -> bool {
+    endpoint.home_relay_status().get().iter().any(|r| r.is_connected())
 }
 
 async fn accept_loop(endpoint: Endpoint, state: Shared, port: u16, secret: String) {
@@ -298,6 +303,7 @@ async fn command(endpoint: &Endpoint, state: &Shared, cmd: &str, msg: &Value) ->
                 "ok": true,
                 "nodeId": endpoint.id().to_string(),
                 "relayUrl": relay_url(endpoint),
+                "online": is_online(endpoint),
                 "pairing": pairing.map(|s| json!({ "expiresIn": s })),
                 "devices": devices_json(&st),
             }))
@@ -325,10 +331,12 @@ async fn command(endpoint: &Endpoint, state: &Shared, cmd: &str, msg: &Value) ->
         "revoke" => {
             let node = msg["nodeId"].as_str().context("nodeId is required")?.to_string();
             let mut st = state.lock().unwrap();
-            let removed = st.devices.remove(&node)?;
+            let removed = st.devices.remove(&node);
+            // Cut it off first: a failed save is reported below, but must not leave the phone connected.
             for c in st.conns.remove(&node).unwrap_or_default() {
                 c.close(VarInt::from_u32(403), b"revoked");
             }
+            let removed = removed?;
             if removed {
                 log(format!("revoked {node}"));
             }

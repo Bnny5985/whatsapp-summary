@@ -23,7 +23,7 @@
     return `<div class="care-item ${i.overdue ? 'is-due' : ''}">
       <div class="grow"><div class="t">${esc(i.name)}${i.dose ? ` <span class="meta">· ${esc(i.dose)}</span>` : ''}</div>
         <div class="s">${esc(i.schedule)} · ${last}${i.today_count ? ` · היום: ${i.today_count}` : ''}</div>${course}${unlogged}
-        ${i.notes ? `<div class="s">📝 ${esc(i.notes)}</div>` : ''}</div>
+        ${i.notes ? `<div class="s"><img class="wb-icon" src="/public/icons/act-file.svg" alt="" aria-hidden="true"> ${esc(i.notes)}</div>` : ''}</div>
       <div class="care-actions">${state}
         ${i.finished ? '' : `<button class="btn btn-sm ${i.overdue ? 'btn-primary' : ''}" type="button" data-rec="${t.id}" data-item="${esc(i.id)}">✓ ${VERB[t.kind] || 'בוצע'}</button>
         <button class="btn btn-ghost btn-icon btn-sm" type="button" data-more="${key}" title="${needsForm ? 'שעה, כמות ומי' : 'שעה אחרת'}">⋯</button>`}</div>
@@ -40,7 +40,7 @@
     const sub = t.all_finished ? 'כל הטיפולים הסתיימו' : t.next ? `${t.next.overdue ? '⏰ עכשיו' : 'הבא'}: ${esc(t.next.name)} ב-${esc(t.next.time)}` : '';
     const perDay = t.kind === 'feeding' && t.per_day ? ` · ${t.today.length}/${t.per_day} היום` : '';
     const log = t.today.length ? `<details class="care-log"><summary>היום (${t.today.length})</summary>${t.today.map((l) => `
-      <div class="care-log-row"><span>${esc(l.time)}</span><span class="grow">${esc(l.name)}${l.amount ? ` · ${esc(l.amount)}${t.unit ? ` ${esc(t.unit)}` : ''}` : ''}${l.by ? ` · ${esc(l.by)}` : ''}${l.source === 'whatsapp' ? ' · 💬' : ''}${l.merged ? ` <span class="meta" title="נרשם כמה פעמים ואוחד">(×${l.merged + 1})</span>` : ''}</span>
+      <div class="care-log-row"><span>${esc(l.time)}</span><span class="grow">${esc(l.name)}${l.amount ? ` · ${esc(l.amount)}${t.unit ? ` ${esc(t.unit)}` : ''}` : ''}${l.by ? ` · ${esc(l.by)}` : ''}${l.source === 'whatsapp' ? ' · <img class="wb-icon" src="/public/icons/nav-chats.svg" alt="" aria-hidden="true">' : ''}${l.merged ? ` <span class="meta" title="נרשם כמה פעמים ואוחד">(×${l.merged + 1})</span>` : ''}</span>
       <button class="btn btn-ghost btn-icon btn-sm" type="button" data-del-log="${l.id}" title="מחק רישום">✕</button></div>`).join('')}</details>` : '';
     return `<article class="care-card card ${t.overdue ? 'is-due' : ''}" data-tracker="${t.id}">
       <div class="care-head"><div class="grow"><div class="t">${head}</div><div class="s">${sub}${perDay}</div></div>

@@ -73,7 +73,8 @@ ${text}
 אם אין אירוע כזה - החזר רשימה ריקה. אל תמציא אירועים.
 
 בנוסף, חלץ משימות מעשיות שמבקשים ממני (המשתמש) לעשות - או שמבקשים מכל חברי הקבוצה לעשות (להביא, לשלם, להירשם, לקנות, לשלוח, לאשר, להחזיר תשובה).
-אם השולח הוא "אני" והוא מתחייב לעשות משהו - גם זו משימה. אם אין משימות - רשימה ריקה.
+אם השולח הוא "אני" והוא מתחייב לעשות משהו - גם זו משימה.
+דעה או קריאה כללית ("כולם צריכים למחזר") והזמנה לא מחייבת ("מי שרוצה מוזמן") אינן משימות. אל תשלים תאריך או שם שלא נכתבו. אם אין משימות - רשימה ריקה.
 
 החזר JSON בלבד, בלי שום טקסט נוסף, בפורמט:
 {"events":[{"title":"כותרת קצרה בעברית","date":"YYYY-MM-DD","start_time":"HH:MM או null","end_time":"HH:MM או null","location":"מקום או null","notes":"פרט חשוב קצר או null","confidence":0.0-1.0}],
@@ -161,6 +162,12 @@ function dueAtFrom(date, time) {
   return Math.floor(utc / 1000);
 }
 
+const { STOP_SEQUENCES, stripThinking } = require('./llmtext');
+const { ground } = require('./textfacts');
+/**
+ * What a message holds, kept only as far as the message supports it (textfacts.js). info.people: names of the others in the chat.
+ * info.confirmDate: async (date) => true | false | null, asked about a date the rules cannot judge; false removes it.
+ */
 async function extractEvents(openai, model, info) {
   const response = await openai.chat.completions.create({
     model,
@@ -168,17 +175,20 @@ async function extractEvents(openai, model, info) {
     max_tokens: 600,
     // Some local models drift into fabricated "next turn" text after answering (chat-template
     // mismatch); cutting them off here stops a second, hallucinated JSON blob from being parsed.
-    stop: [
-      '\nInstruct:', '\nInstruction:', '\nHuman:', '\nUser:', '\nAI:', '\n###',
-      '\n[Instruct]', '\n[Instruction]', '\n[Human]', '\n[User]', '\n[AI]',
-    ],
+    stop: STOP_SEQUENCES,
     messages: [
       { role: 'system', content: 'אתה מערכת שמחלצת אירועים ותאריכים מהודעות וואטסאפ בעברית ומחזירה JSON תקין בלבד.' },
       { role: 'user', content: buildPrompt(info) },
     ],
   });
-  const raw = response.choices?.[0]?.message?.content || '';
-  const parsed = parseJsonLoose(raw);
+  const raw = parseJsonLoose(stripThinking(response.choices?.[0]?.message?.content)); // a draft inside the thinking is not the answer
+  const parsed = ground(raw, { text: String(info.text || ''), context: info.context || [], sent: israelParts(info.messageDate).date, people: info.people || [] });
+  if (info.confirmDate) {
+    for (const { item, field } of parsed.unsure) {
+      if ((await info.confirmDate(item[field])) !== false) continue;
+      if (field === 'date') parsed.events = parsed.events.filter((e) => e !== item); else { item.due_date = null; item.due_time = null; }
+    }
+  }
   const list = normalizeEvents(parsed);
   list.tasks = normalizeTasks(parsed); // extra property - callers that only iterate events are unaffected
   return list;

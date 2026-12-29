@@ -42,13 +42,13 @@ voice/
 .autostart-default
 graphify-out/
 build-log.txt
-.wrangler/
 
 # Rust build output (phone bridge)
 p2p-bridge/target/
 
-# Phone access keys and lists, written to the data folder (the project folder when run from source without BOT_DATA_DIR)
-/mobile.json
-/mobile.json.tmp
-/mobile-notices.json
-/p2p/
+# Logs and signing keys - never commit
+*.log
+*.p12
+*.pfx
+*.jks
+*.keystore

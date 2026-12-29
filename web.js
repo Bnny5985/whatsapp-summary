@@ -7,9 +7,10 @@ const PORT = Number(process.env.WEB_PORT || 3000);
 const HOST = process.env.WEB_HOST || '127.0.0.1';
 const ALLOWED_HOSTS = ['localhost', '127.0.0.1', ...(process.env.WEB_ALLOWED_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean)];
 const p2pLib = require('./p2p');
+const phoneNumbers = require('./public/phone');
 const UI_FILE = path.join(__dirname, 'ui.html');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const PUBLIC_TYPES = { '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const PUBLIC_TYPES = { '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 // Optional extra lock for remote access through `tailscale serve`: only this Tailscale login may use the dashboard.
 // Read on every request: turning phone access on in the settings sets it to your own login without a restart.
 const allowedTsUser = () => (process.env.WEB_ALLOWED_TS_USER || '').trim().toLowerCase();
@@ -29,17 +30,16 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const P2P_HEADERS = ['x-p2p-proxy-secret', 'x-remote-peer-id'];
 const PROXY_HEADERS = ['tailscale-user-login', 'tailscale-user-name', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded', ...P2P_HEADERS];
 const isProxied = (req, host) => host.endsWith('.ts.net') || PROXY_HEADERS.some((h) => req.headers[h] !== undefined);
-// A paired phone (requests replayed by mobile/link.js carry X-Mobile-Token) is never this computer.
-const isLocalRequest = (req, host) => req.headers['x-mobile-token'] === undefined && !isProxied(req, host) && LOOPBACK.has(req.socket.remoteAddress) && ['localhost', '127.0.0.1'].includes(host);
+const isLocalRequest = (req, host) => !isProxied(req, host) && LOOPBACK.has(req.socket.remoteAddress) && ['localhost', '127.0.0.1'].includes(host);
 const isP2PRequest = (req) => P2P_HEADERS.some((h) => req.headers[h] !== undefined);
 
-// Changes that only the computer itself may make, whichever way a phone connects (Tailscale, the built-in bridge or the phone app link):
+// Changes that only the computer itself may make, whichever way a phone connects (Tailscale or the built-in bridge):
 // AI keys and providers, the Telegram bot, linking WhatsApp, phone access itself, installing AI engines, deleting data.
 const COMPUTER_ONLY = [
-  /^\/api\/settings\/(ai|telegram|local|cloud|cloud\/test|agents|general)$/,
-  /^\/api\/(remote|p2p|mobile)(\/|$)/,
-  /^\/api\/wa\/pair$/,
-  /^\/api\/ai(\/|$)/,
+  /^\/api\/settings\/(ai|telegram|local|cloud|cloud\/test|agents|general|media)$/,
+  /^\/api\/(remote|p2p)(\/|$)/,
+  /^\/api\/wa\/(pair|qr)$/,
+  /^\/api\/ai\//,
   /^\/api\/data\//,
   /^\/api\/system\/(restart|open-folder)$/,
 ];
@@ -60,16 +60,35 @@ function readJson(req) {
 
 const MEDIA_DIR = require('./paths').dataPath('media');
 const appSettings = require('./appsettings');
+const onboarding = require('./onboarding');
+const { isDicta } = require('./models-curated');
+const { usableSummary, listLocalModels, findModel, LlmError } = require('./llmtext');
+// Changes on every start: the dashboard can tell "already restarted" from "still the old one".
+const BOOT_ID = require('crypto').randomBytes(6).toString('hex');
 // Under the desktop app the engine is restarted by exiting with code 3 (the app starts it again with the new settings).
 const SUPERVISED = process.env.BOT_SUPERVISED === '1';
 function restartSoon() { if (SUPERVISED) setTimeout(() => process.exit(3), 800); }
-const SERVER_VERSION = 12; // bump together with UI_VERSION in ui.html
+const SERVER_VERSION = 17; // bump together with UI_VERSION in ui.html
 const MEDIA_TYPES = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.ogg': 'audio/ogg' };
 const LISTEN_FLAGS = ['text', 'voice', 'images', 'links'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-function startWebServer({ waLink = () => null, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models, llm, log, logError, careApi = null, partnerApi = null, localai = null, systemStatus = null, backupNow = null, notifyOwner = null, mobile = null }) {
+function startWebServer({ waLink = () => null, db, events, calendar, summarizeChat, askQuestion, profileChatMembers, chatWithMemory, analyzeLove, setLoveChat, analyzeUnknown, backfillChat, analyzeWorkChat, syncAllChats, markLoveDone, memory, router, models, llm, log, logError, careApi = null, partnerApi = null, localai = null, roles = null, applyEngine = null, systemStatus = null, backupNow = null, notifyOwner = null }) {
+  /** Use the saved local-engine settings now. A restart (which disconnects WhatsApp for a moment) only when there is no other way. */
+  async function engineChanged() {
+    const applied = applyEngine ? await applyEngine().catch((e) => { logError(`Switching the local engine failed: ${e.message}`); return false; }) : false;
+    if (!applied) restartSoon();
+    return { ok: true, applied, restarting: !applied && SUPERVISED };
+  }
+  // End of the one-click local AI setup: use the built-in engine from now on.
+  const switchToBuiltin = async () => { appSettings.updateEnv({ LOCAL_ENGINE: 'builtin' }); await engineChosen('builtin'); return engineChanged(); };
+  // The user picked an engine, here or in the settings: the setup screen does not open by itself any more.
+  const engineChosen = (choice) => onboarding.save(db, { action: 'accept', choice }).catch((e) => logError(`The setup choice was not remembered: ${e.message}`));
+  // Active summarization jobs by chat rowid for progress polling and cancellation.
+  const summaryJobs = new Map();
+  const publicSummaryJob = (j) => (j ? { state: j.state, stage: j.stage || 'final', done: j.done || 0, total: j.total || 1, error: j.error || null, startedAt: j.startedAt } : { state: 'idle' });
+  const latestSummary = async (chat_id) => usableSummary(await db.getLatestSummary(chat_id)) || null;
   const remote = require('./remote').createRemote({ port: PORT, log });
   const p2p = p2pLib.createP2P({ port: PORT, dataDir: require('./paths').DATA_DIR, log });
   if (p2pLib.enabled()) p2p.start();
@@ -78,15 +97,6 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
       // Block DNS-rebinding style access from other sites.
       const host = String(req.headers.host || '').split(':')[0];
       if (!isAllowedHost(host)) return send(res, 403, { error: 'forbidden host' });
-
-      // Paired-phone requests come only from mobile/link.js in this process: loopback, not relayed, and with
-      // this process's secret token. Anything else that carries the header is refused.
-      if (req.headers['x-mobile-token'] !== undefined) {
-        const given = Buffer.from(String(req.headers['x-mobile-token']));
-        const ok = mobile && !isProxied(req, host) && LOOPBACK.has(req.socket.remoteAddress)
-          && given.length === Buffer.byteLength(mobile.link.token) && require('crypto').timingSafeEqual(given, Buffer.from(mobile.link.token));
-        if (!ok) return send(res, 403, { error: 'forbidden' });
-      }
 
       // Relayed requests (phone access through `tailscale serve`) must carry the owner's Tailscale login.
       // With no owner set (phone access never turned on in the settings) every relayed request is refused.
@@ -109,20 +119,28 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         }
       }
 
+      const rawPath = String(req.url || '').split('?')[0];
+      if (rawPath.startsWith('/public/') && (rawPath.includes('..') || /%2e%2e|%2f|%5c/i.test(rawPath))) {
+        return send(res, 404, { error: 'not found' });
+      }
       const url = new URL(req.url, `http://${req.headers.host}`);
-      // The router splits on '/' and drops empty parts, so '/api//ai/x' would reach the same handler as '/api/ai/x'
-      // while slipping past checks on the raw path (COMPUTER_ONLY). Paths with an empty part are refused outright.
-      if (url.pathname.includes('//')) return send(res, 400, { error: 'bad path' });
       const parts = url.pathname.split('/').filter(Boolean);
       if (isComputerOnly(req.method, url.pathname) && !isLocalRequest(req, host)) return send(res, 403, { error: 'אפשר לשנות את זה רק במחשב עצמו' });
 
-      // Static app files (manifest + icons) so the dashboard can be installed on a phone home screen.
-      if (req.method === 'GET' && parts[0] === 'public' && parts.length === 2) {
-        const name = path.basename(parts[1]);
-        const type = PUBLIC_TYPES[path.extname(name)];
-        const file = path.join(PUBLIC_DIR, name);
-        if (!type || !fs.existsSync(file)) return send(res, 404, { error: 'not found' });
-        return send(res, 200, fs.readFileSync(file), type);
+      // Static app files (manifest, icons, fonts, custom SVGs) so the dashboard works completely offline.
+      if (req.method === 'GET' && parts[0] === 'public' && (parts.length === 2 || (parts.length === 3 && ['fonts', 'icons'].includes(parts[1])))) {
+        const sub = parts.length === 3 ? parts[1] : '';
+        const rawName = parts[parts.length - 1];
+        if (!/^[a-zA-Z0-9._-]+$/.test(rawName) || rawName.includes('..')) return send(res, 404, { error: 'not found' });
+        const name = path.basename(rawName);
+        const ext = path.extname(name).toLowerCase();
+        if (sub === 'icons' && ext !== '.svg') return send(res, 404, { error: 'not found' });
+        const type = PUBLIC_TYPES[ext];
+        const baseDir = path.resolve(PUBLIC_DIR, sub);
+        const file = path.resolve(baseDir, name);
+        if (!type || !file.startsWith(baseDir + path.sep) || !fs.existsSync(file)) return send(res, 404, { error: 'not found' });
+        const headers = ext === '.svg' ? { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" } : {};
+        return send(res, 200, fs.readFileSync(file), type, headers);
       }
 
       if (req.method === 'GET' && url.pathname === '/') {
@@ -156,15 +174,42 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         send(res, 200, { ok: true, restarting: SUPERVISED });
         return restartSoon();
       };
-      if (req.method === 'POST' && url.pathname === '/api/settings/local') return saveAndRestart(appSettings.saveLocal);
+      if (req.method === 'POST' && url.pathname === '/api/settings/local') {
+        const body = await readJson(req);
+        try {
+          // An external engine on this computer: the names must be ones it really has. One that is closed right now may still be saved.
+          if (['lmstudio', 'ollama', 'custom'].includes(body.engine)) {
+            const found = await listLocalModels(body.url || appSettings.AI_PRESETS.find((p) => p.id === body.engine)?.url).catch((e) => { if (e instanceof LlmError && e.code === 'bad_endpoint') throw e; return null; });
+            for (const k of ['model', 'fast_model']) {
+              const name = String(body[k] || '').trim();
+              if (!found?.models.length || !name) continue;
+              body[k] = findModel(found.models, name);
+              if (!body[k]) throw new Error(`המודל "${name.slice(0, 80)}" לא נמצא בשרת הזה. בחר מודל מהרשימה.`);
+            }
+          }
+          appSettings.saveLocal(body);
+        } catch (err) { return send(res, 400, { error: err.message }); }
+        await engineChosen(body.engine);
+        return send(res, 200, await engineChanged());
+      }
       if (req.method === 'POST' && url.pathname === '/api/settings/cloud') return saveAndRestart((b) => appSettings.saveCloud(b.list));
-      if (req.method === 'POST' && url.pathname === '/api/settings/agents') return saveAndRestart(appSettings.saveAgents);
+      if (req.method === 'POST' && url.pathname === '/api/settings/agents') {
+        try { appSettings.saveAgents(await readJson(req)); } catch (err) { return send(res, 400, { error: err.message }); }
+        process.env.AGENT_JOBS = appSettings.readEnv().AGENT_JOBS;
+        router.configure();
+        return send(res, 200, { ok: true, applied: true, restarting: false });
+      }
       if (req.method === 'POST' && url.pathname === '/api/settings/general') return saveAndRestart(appSettings.saveGeneral);
       // Privacy mode takes effect at once (providers.js reads it on every request) and is kept for the next start.
       if (req.method === 'POST' && url.pathname === '/api/settings/privacy') {
         const body = await readJson(req);
         try { appSettings.savePrivacy(body); } catch (err) { return send(res, 400, { error: err.message }); }
         process.env.PRIVACY_MODE = body.mode;
+        return send(res, 200, { ok: true });
+      }
+      // Pictures and voice messages: processed only when turned on here. Takes effect at once (roles.js reads it on every use).
+      if (req.method === 'POST' && url.pathname === '/api/settings/media') {
+        try { Object.assign(process.env, appSettings.saveMedia(await readJson(req))); } catch (err) { return send(res, 400, { error: err.message }); }
         return send(res, 200, { ok: true });
       }
       // A tiny test request to a cloud provider before saving it (the key is used once and not stored here).
@@ -232,70 +277,52 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
       if (localai && parts[0] === 'api' && parts[1] === 'ai') {
         try {
           const p = parts[2];
-          if (req.method === 'GET' && p === 'status') return send(res, 200, { ...localai.status(), hardware: await localai.hardware(), installed: localai.installed(), setup: localai.setup, engine: process.env.LOCAL_ENGINE || '' });
+          if (req.method === 'GET' && p === 'status') return send(res, 200, { ...localai.status(), hardware: await localai.hardware(), installed: localai.installed().map((m) => ({ ...m, external: Boolean(m.external), mmproj: Boolean(m.mmproj) })), setup: localai.setup, engine: process.env.LOCAL_ENGINE || '', configured: appSettings.publicSettings().local.configured, current: onboarding.currentModel(appSettings.publicSettings().local, localai.installed()), local: isLocalRequest(req, host) });
+          // Does the setup screen open by itself? Quick: it does not wait for the hardware check.
+          if (req.method === 'GET' && p === 'onboarding') return send(res, 200, { ...(await onboarding.read(db)), local: isLocalRequest(req, host) });
+          if (roles && req.method === 'GET' && p === 'roles') return send(res, 200, roles.status());
           if (req.method === 'GET' && p === 'recommend') return send(res, 200, await localai.recommend({ refresh: url.searchParams.get('refresh') === '1' }));
           if (req.method === 'GET' && p === 'catalog') return send(res, 200, await localai.catalog({ refresh: url.searchParams.get('refresh') === '1' }));
           if (req.method === 'GET' && p === 'files') return send(res, 200, await localai.files(String(url.searchParams.get('repo') || '')));
           if (req.method === 'POST') {
             const b = await readJson(req);
             if (p === 'download') return send(res, 200, await localai.downloadModel(b));
+            // Which model does which optional job. The files are checked (settle) before anything is saved; nothing is loaded here.
+            if (roles && p === 'roles') {
+              const changes = await roles.settle(b.roles);
+              appSettings.saveRoles(changes);
+              Object.assign(process.env, changes);
+              return send(res, 200, roles.status());
+            }
+            if (roles && p === 'roles-cancel') return send(res, 200, { cancelled: roles.queue.cancelAll() });
             if (p === 'cancel') return send(res, 200, { ok: localai.cancel(b.id) });
             if (p === 'active') {
               localai.setActive(b.role, b.file);
-              const live = process.env.LOCAL_ENGINE === 'builtin';
-              send(res, 200, { ok: true, restarting: SUPERVISED && live });
-              return live ? restartSoon() : undefined;
+              if (process.env.LOCAL_ENGINE !== 'builtin') return send(res, 200, { ok: true, restarting: false });
+              return send(res, 200, await engineChanged());
             }
             if (p === 'remove') { await localai.removeModel(b.file); return send(res, 200, { ok: true }); }
             if (p === 'runtime') return send(res, 200, await localai.installRuntime(b.variant));
             if (p === 'benchmark') return send(res, 200, await localai.benchmark(b.role === 'agent' ? 'agent' : 'main'));
+            if (p === 'onboarding') { await onboarding.save(db, { action: b.action, choice: b.choice ?? null }); return send(res, 200, { ok: true }); }
+            // Search this computer for model files. POST also for the status: it names folders, which phones are not told.
+            if (p === 'scan') return send(res, 200, await localai.startScan({ all: b.all === true, folder: b.folder }));
+            if (p === 'scan-status') return send(res, 200, localai.scanStatus());
+            if (p === 'scan-cancel') { localai.cancelScan(); return send(res, 200, { ok: true }); }
+            // Models that are already on this computer, and what a download would cost.
+            if (p === 'local-models') return send(res, 200, { models: await localai.localModels() });
+            if (p === 'quote') return send(res, 200, await localai.quote({ main: b.main, agent: b.agent }));
+            // The models an LM Studio / Ollama server on this computer offers. Other addresses are refused in listLocalModels.
+            if (p === 'external') { const r = await listLocalModels(b.url); return send(res, 200, { ...r, models: [...r.models].sort((x, y) => isDicta(y.id) - isDicta(x.id)) }); }
             if (p === 'setup') {
+              if (b.consent !== true) return send(res, 400, { error: 'צריך לאשר את ההורדה' });
               // One click: the engine + the recommended models; when everything is in place, switch to the built-in engine and restart.
-              const run = localai.autoSetup({ main: b.main, agent: b.agent, variant: b.variant, onReady: () => { appSettings.updateEnv({ LOCAL_ENGINE: 'builtin' }); restartSoon(); } });
+              const run = localai.autoSetup({ main: b.main, agent: b.agent === undefined ? undefined : b.agent || null, variant: b.variant, onReady: switchToBuiltin });
               return send(res, 200, run);
             }
-            if (p === 'restart') { send(res, 200, { ok: true, restarting: SUPERVISED }); return restartSoon(); }
+            if (p === 'restart') return send(res, 200, await engineChanged());
           }
         } catch (err) { return send(res, 400, { error: err.message }); }
-      }
-
-      // ---- phone app link (mobile/): pairing and phones are managed only from this computer itself ----
-      if (url.pathname === '/api/mobile' || url.pathname.startsWith('/api/mobile/')) {
-        if (!mobile) return send(res, 404, { error: 'not available' });
-        const local = isLocalRequest(req, host);
-        if (req.method === 'GET' && url.pathname === '/api/mobile') {
-          const pend = mobile.devices.pending();
-          return send(res, 200, {
-            ...mobile.link.status(),
-            devices: mobile.devices.list().map(({ id, name, paired_at, last_seen }) => ({ id, name, paired_at, last_seen })),
-            pending: pend ? { name: pend.name, at: pend.at } : null,
-            local,
-          });
-        }
-        if (!local) return send(res, 403, { error: 'אפשר לשנות את זה רק במחשב עצמו' });
-        const b = req.method === 'POST' ? await readJson(req) : {};
-        if (req.method === 'POST' && url.pathname === '/api/mobile/pair') {
-          const relay = mobile.link.status().relay;
-          if (!relay) return send(res, 400, { error: 'קודם צריך להגדיר כתובת של שרת ממסר' });
-          const p = mobile.devices.startPairing({ relayUrl: relay });
-          return send(res, 200, { qr: p.qr, qr_svg: p2pLib.qrSvg(p.qr), expires_at: p.expiresAt });
-        }
-        if (req.method === 'POST' && url.pathname === '/api/mobile/approve') {
-          try { const d = mobile.link.approve(); return send(res, 200, { ok: true, device: { id: d.id, name: d.name } }); } catch { return send(res, 400, { error: 'אין טלפון שמחכה לאישור' }); }
-        }
-        if (req.method === 'POST' && url.pathname === '/api/mobile/reject') { mobile.link.reject(); return send(res, 200, { ok: true }); }
-        if (req.method === 'POST' && url.pathname === '/api/mobile/revoke') {
-          return mobile.link.revoke(String(b.id || '')) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'הטלפון לא נמצא' });
-        }
-        if (req.method === 'POST' && url.pathname === '/api/mobile/relay') {
-          let relayUrl;
-          try { relayUrl = require('./mobile/link').checkRelayUrl(b.url); } catch { return send(res, 400, { error: 'הכתובת צריכה להתחיל ב-wss:// (חיבור מוצפן)' }); }
-          appSettings.updateEnv({ MOBILE_RELAY_URL: relayUrl });
-          process.env.MOBILE_RELAY_URL = relayUrl;
-          mobile.link.setRelay(relayUrl);
-          return send(res, 200, { ok: true });
-        }
-        return send(res, 404, { error: 'not found' });
       }
 
       // ---- phone access (remote.js, Tailscale) - switched on and off only from this computer itself ----
@@ -323,6 +350,7 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
       // ---- phone access through the built-in bridge (p2p.js) - changed only from this computer (see COMPUTER_ONLY) ----
       if (url.pathname.startsWith('/api/p2p')) {
         try {
+          if (req.method === 'GET' && url.pathname === '/api/p2p/app') return send(res, 200, await p2pLib.appDownload());
           if (req.method === 'GET' && url.pathname === '/api/p2p') return send(res, 200, { ...(await p2p.status()), local: isLocalRequest(req, host) });
           if (req.method === 'POST' && url.pathname === '/api/p2p/enable') {
             appSettings.updateEnv({ P2P_ENABLED: '1' }); process.env.P2P_ENABLED = '1';
@@ -346,10 +374,11 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         try { return send(res, 200, await backupNow()); } catch (err) { return send(res, 500, { error: err.message }); }
       }
       if (url.pathname === '/api/system/restart' && req.method === 'POST') { send(res, 200, { ok: true, restarting: SUPERVISED }); return restartSoon(); }
-      // Open the data folder in Explorer - only when the dashboard is opened on this computer itself.
+      // Open the data folder in Explorer / Finder - only when the dashboard is opened on this computer itself.
       if (url.pathname === '/api/system/open-folder' && req.method === 'POST') {
-        if (!isLocalRequest(req, host) || process.platform !== 'win32') return send(res, 403, { error: 'זמין רק במחשב עצמו' });
-        require('child_process').spawn('explorer.exe', [require('./paths').DATA_DIR], { detached: true, stdio: 'ignore' }).unref();
+        const opener = { win32: 'explorer.exe', darwin: 'open' }[process.platform];
+        if (!['localhost', '127.0.0.1'].includes(host) || !opener) return send(res, 403, { error: 'זמין רק במחשב עצמו' });
+        require('child_process').spawn(opener, [require('./paths').DATA_DIR], { detached: true, stdio: 'ignore' }).unref();
         return send(res, 200, { ok: true });
       }
       if (url.pathname === '/api/data/clear-archive' && req.method === 'POST') {
@@ -364,15 +393,31 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         const link = waLink();
         return send(res, 200, link ? link.status() : { engine: 'open-wa', linked: true, needsLink: false });
       }
-      // POST /api/wa/pair {phone} - returns the 8-character code to type on the phone (Linked devices > Link with phone number)
+      // GET /api/wa/qr - the QR code that links this computer to a WhatsApp account (walink.js). Whoever scans it decides
+      // which account this computer reads, so unlike other GETs it is refused to every phone and relay, signed in or not.
+      if (url.pathname === '/api/wa/qr') {
+        if (!isLocalRequest(req, host)) return send(res, 403, { error: 'את הקישור לוואטסאפ עושים רק במחשב עצמו' });
+        const link = waLink();
+        if (req.method === 'GET') {
+          // send() adds Cache-Control: no-store
+          return send(res, 200, link?.qr ? link.qr() : { svg: null, expiresIn: 0, needsStart: false }, undefined, { 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
+        }
+        // POST: back from the 8-character code to the QR code, or a new one after the phone removed this computer.
+        if (req.method === 'POST') {
+          if (!link?.showQr) return send(res, 400, { error: 'המנוע עוד לא מוכן. נסה שוב בעוד כמה שניות.' });
+          try { await link.showQr(); } catch (err) { return send(res, 500, { error: `לא הצלחתי להכין קוד QR: ${err.message}. נסה שוב בעוד כמה שניות.` }); }
+          return send(res, 200, { ok: true });
+        }
+      }
+      // POST /api/wa/pair {phone, country} - country: ISO code for a local number (default IL). Returns the 8-character code to type on the phone (Linked devices > Link with phone number)
       if (req.method === 'POST' && url.pathname === '/api/wa/pair') {
         const link = waLink();
         if (!link) return send(res, 400, { error: 'המנוע עוד לא מוכן. נסה שוב בעוד כמה שניות.' });
         const body = await readJson(req);
-        let phone = String(body.phone || '').replace(/[^0-9]/g, '');
-        if (phone.startsWith('00')) phone = phone.slice(2);
-        else if (phone.startsWith('0')) phone = `972${phone.slice(1)}`; // local Israeli format
-        if (phone.length < 9 || phone.length > 15) return send(res, 400, { error: 'המספר לא נראה תקין. הקלד אותו עם קידומת מדינה, למשל 972501234567.' });
+        const country = body.country === undefined ? phoneNumbers.DEFAULT_COUNTRY : body.country;
+        if (!phoneNumbers.isCountry(country)) return send(res, 400, { error: 'המדינה לא מוכרת. הקלד את המספר המלא עם + וקידומת מדינה.' });
+        const phone = phoneNumbers.normalize(body.phone, country);
+        if (!phone) return send(res, 400, { error: 'המספר לא נראה תקין. בדוק את המדינה, או הקלד מספר מלא עם + וקידומת, למשל +972501234567.' });
         try {
           const code = await link.pair(phone);
           return send(res, 200, { ok: true, code: `${code.slice(0, 4)}-${code.slice(4)}` });
@@ -381,10 +426,11 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         }
       }
       // GET /api/version - lets the dashboard notice when the running bot is older than the files on disk
-      if (req.method === 'GET' && url.pathname === '/api/version') return send(res, 200, { version: SERVER_VERSION });
+      if (req.method === 'GET' && url.pathname === '/api/version') return send(res, 200, { version: SERVER_VERSION, platform: process.platform, boot: BOOT_ID });
       // GET /api/models - which model does what (and how much the small one filtered)
       if (req.method === 'GET' && url.pathname === '/api/models') {
-        return send(res, 200, { ...models, fast: router?.model || null, fast_active: Boolean(router?.active), stats: router?.stats || null, cloud: llm ? llm.status() : [] });
+        return send(res, 200, { ...(typeof models === 'function' ? models() : models), fast: router?.model || null, fast_active: Boolean(router?.active), stats: router?.stats || null, cloud: llm ? llm.status() : [],
+          active: require('./llmclient').describeActive({ env: process.env, localai, agent: router?.model || null }) });
       }
 
       // GET /api/chats
@@ -392,7 +438,7 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         const since = Math.floor(Date.now() / 1000) - 24 * 3600;
         const chats = await db.listChatsWithStats(since);
         for (const c of chats) {
-          if (c.selected) c.summary = (await db.getLatestSummary(c.chat_id)) || null;
+          if (c.selected) c.summary = await latestSummary(c.chat_id);
         }
         return send(res, 200, chats);
       }
@@ -410,6 +456,20 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         await db.setChatArchiveImages(Number(parts[2]), Boolean(body.on));
         return send(res, 200, { ok: true, archive_images: body.on ? 1 : 0 });
       }
+      // POST /api/chats/:rowid/alias {alias} - user-assigned display name for a private chat (wins over WhatsApp names)
+      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'alias') {
+        const body = await readJson(req);
+        const chat = await db.getChatByRowid(Number(parts[2]));
+        if (!chat) return send(res, 404, { error: 'chat not found' });
+        if (chat.is_group) return send(res, 400, { error: 'אפשר לתת כינוי רק לשיחה פרטית' });
+        try {
+          const alias = await db.setAlias(chat.chat_id, body.alias);
+          const updated = await db.getChatByRowid(chat.rowid);
+          return send(res, 200, { ok: true, alias, name: updated?.name || alias || null });
+        } catch (err) {
+          return send(res, 400, { error: err.message });
+        }
+      }
       // POST /api/chats/:rowid/select  {selected: bool}
       if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'select') {
         const body = await readJson(req);
@@ -421,16 +481,45 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         return send(res, 200, { ok: true });
       }
 
+      // GET /api/chats/:rowid/summarize/status - progress of the running summary job
+      if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'summarize' && parts[4] === 'status') {
+        return send(res, 200, publicSummaryJob(summaryJobs.get(Number(parts[2]))));
+      }
+      // POST /api/chats/:rowid/summarize/cancel - cancel the running summary job
+      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'summarize' && parts[4] === 'cancel') {
+        const job = summaryJobs.get(Number(parts[2]));
+        if (job && job.state === 'running') {
+          job.state = 'cancelled';
+          job.controller.abort();
+        }
+        return send(res, 200, { ok: true, ...publicSummaryJob(job) });
+      }
       // POST /api/chats/:rowid/summarize  {hours}
-      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'summarize') {
+      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'summarize' && !parts[4]) {
         const body = await readJson(req);
-        const chat = await db.getChatByRowid(Number(parts[2]));
+        const rowid = Number(parts[2]);
+        const chat = await db.getChatByRowid(rowid);
         if (!chat) return send(res, 404, { error: 'chat not found' });
+        const existing = summaryJobs.get(rowid);
+        if (existing && existing.state === 'running') return send(res, 409, { error: 'סיכום כבר רץ עבור השיחה הזו', busy: true });
         const hours = Math.min(Math.max(Number(body.hours) || 24, 1), 24 * 30);
         const detail = body.detail === 'full' ? 'full' : 'short';
-        const result = await summarizeChat(chat, { hours, detail });
-        if (!result) return send(res, 200, { summary: null });
-        return send(res, 200, { summary: await db.getLatestSummary(chat.chat_id), label: result.label });
+        const job = { state: 'running', stage: 'final', done: 0, total: 1, error: null, startedAt: Date.now(), controller: new AbortController() };
+        summaryJobs.set(rowid, job);
+        try {
+          const result = await summarizeChat(chat, {
+            hours, detail, signal: job.controller.signal,
+            onProgress: (p) => { if (p && typeof p === 'object') { job.stage = p.stage || job.stage; job.done = Number(p.done) || 0; job.total = Number(p.total) || 1; } },
+          });
+          job.state = 'done';
+          if (!result) return send(res, 200, { summary: null });
+          return send(res, 200, { summary: await latestSummary(chat.chat_id), label: result.label });
+        } catch (err) {
+          const cancelled = err?.code === 'cancelled' || job.controller.signal.aborted;
+          job.state = cancelled ? 'cancelled' : 'error';
+          job.error = cancelled ? 'הסיכום בוטל. הסיכום הקודם נשאר כמו שהיה.' : err.message;
+          return send(res, cancelled ? 499 : 500, { error: job.error, cancelled });
+        }
       }
 
       // GET /api/chats/:rowid/messages?limit=100
@@ -441,31 +530,11 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         return send(res, 200, await db.getRecentMessages(chat.chat_id, limit));
       }
 
-      // GET /api/chats/:rowid/profile - cached, previously-learned member profiles (fast)
-      if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'profile') {
+      // GET /api/chats/:rowid/profile - who takes part: names, counts, and what they wrote about themselves (where that is turned on)
+      if (['GET', 'POST'].includes(req.method) && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'profile') {
         const chat = await db.getChatByRowid(Number(parts[2]));
         if (!chat) return send(res, 404, { error: 'chat not found' });
-        const stored = await db.getPersonProfiles(chat.chat_id);
-        return send(res, 200, {
-          chat_name: chat.name || chat.chat_id,
-          members: stored.map((p) => ({
-            sender_name: p.sender_name,
-            count: p.message_count,
-            first_seen: new Date(p.first_seen * 1000).toLocaleDateString('he-IL', { timeZone: events.TZ }),
-            last_seen: new Date(p.last_seen * 1000).toLocaleDateString('he-IL', { timeZone: events.TZ }),
-            profile: p.profile_text,
-            updated_at: p.updated_at,
-          })),
-        });
-      }
-
-      // POST /api/chats/:rowid/profile  {hours?} - relearn now (0 or omitted = all time) and persist
-      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'profile') {
-        const body = await readJson(req);
-        const chat = await db.getChatByRowid(Number(parts[2]));
-        if (!chat) return send(res, 404, { error: 'chat not found' });
-        const hours = Math.min(Math.max(Number(body.hours) || 0, 0), 24 * 365);
-        return send(res, 200, await profileChatMembers(chat, { hours }));
+        return send(res, 200, await profileChatMembers(chat));
       }
 
       // GET /api/chats/:rowid/notes
@@ -539,7 +608,7 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
       if (req.method === 'GET' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'summary') {
         const chat = await db.getChatByRowid(Number(parts[2]));
         if (!chat) return send(res, 404, { error: 'chat not found' });
-        return send(res, 200, { summary: (await db.getLatestSummary(chat.chat_id)) || null });
+        return send(res, 200, { summary: await latestSummary(chat.chat_id) });
       }
 
       // POST /api/chats/:rowid/mode {flags: ['text','voice','images','links']}  (empty = not listening)
@@ -560,7 +629,7 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
 
       // POST /api/chats/sync - re-read the full chat/group list from WhatsApp
       if (req.method === 'POST' && url.pathname === '/api/chats/sync') {
-        return send(res, 200, { ok: true, count: await syncAllChats({ refreshContacts: true }) });
+        return send(res, 200, { ok: true, ...(await syncAllChats({ refreshContacts: true })) });
       }
 
       // POST /api/chats/:rowid/backfill - load recent history of this chat from WhatsApp
@@ -596,11 +665,9 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         return send(res, 200, {
           questions: (await db.listQuestions({ status: 'open', limit: 20 })).map(withRowid),
           facts: (await db.listMemoryFacts({ limit: 200, noPerson: true })).map(withRowid),
-          groups: all.filter((c) => c.group_profile).map((c) => ({ rowid: c.rowid, name: c.name, is_group: c.is_group, group_profile: c.group_profile, group_profile_at: c.group_profile_at })),
-          people: (await Promise.all((await db.listPeople(80)).map(async (p) => ({
-            id: p.id, name: p.name, aliases: JSON.parse(p.aliases || '[]'), profile: p.profile, profile_at: p.profile_at, message_count: p.message_count,
-            facts: (await db.listPersonFacts(p.id, 30)).map((f) => ({ id: f.id, answer: f.answer, about: f.about, question: f.question, chat_name: f.chat_name })),
-          })))).filter((p) => p.profile || p.facts.length || p.message_count >= 8).slice(0, 40),
+          person_facts: (await Promise.all((await db.listPeople(300)).map((p) => db.listPersonFacts(p.id, 30)))).flat().map((f) => ({ id: f.id, subject: f.subject, answer: f.answer, about: f.about, question: f.question })), // taught by the owner
+          knowledge: memory.knowledge ? await memory.knowledge.overview() : { groups: [], contacts: [] },
+          legacy: await memory.legacyProfiles(), // written by a model in earlier versions: unverified, not used
           questions_hour: memory.QUESTIONS_HOUR,
           last_questions_date: await db.getSetting('last_questions_date'),
         });
@@ -628,23 +695,41 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
         await db.updateQuestion(Number(parts[3]), { status: 'deleted' });
         return send(res, 200, { ok: true });
       }
-      // POST /api/people/:id/learn - relearn one person from all chats | POST /api/people/:id/fact {text}
-      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'people' && parts[3] === 'learn') {
-        const text = await memory.learnPerson(parts[2], { deep: true });
-        return send(res, 200, { profile: text || null, error: text ? undefined : 'מעט מדי הודעות של האדם הזה' });
-      }
-      if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'people' && parts[3] === 'fact') {
+      // Memory of groups and contacts (knowledge.js). kind: 'group' | 'contact', checked against the chat itself.
+      //   POST /api/knowledge/scope {kind, rowid | id, enabled} | /collect {kind, rowid | id} | /forget {kind, rowid | id}
+      //   POST /api/knowledge/facts {kind, rowid | id, text}    | /facts/:id {kind, rowid | id} with {text} or {confirm:true} or {remove:true}
+      // A paired phone may use all of these: it is the owner's. Who gets this far is decided at the top of this function.
+      const knowledgePath = /^\/api\/knowledge\/(?:(scope|collect|forget|facts)|facts\/([1-9]\d{0,14}))$/.exec(url.pathname);
+      if (req.method === 'POST' && knowledgePath && memory.knowledge) {
+        const k = memory.knowledge;
+        const [, action, factId] = knowledgePath;
         const body = await readJson(req);
-        if (!String(body.text || '').trim()) return send(res, 400, { error: 'מה לזכור?' });
-        const person = await db.getPerson(parts[2]);
-        if (!person) return send(res, 404, { error: 'person not found' });
-        return send(res, 200, await memory.addFact({ subject: person.name, text: String(body.text).slice(0, 600), person_id: person.id }));
+        const answer = (f) => ({ id: f.id, type: f.type, text: f.text, original: f.original, status: f.status, provenance: f.provenance }); // no ids of people or messages
+        try {
+          if (!body || !['group', 'contact'].includes(body.kind)) throw new Error('צריך לבחור קבוצה או איש קשר');
+          const { kind } = body;
+          // One way to say which: the chat's row number, or its id.
+          if ((body.rowid === undefined) === (body.id === undefined)) throw new Error('צריך לבחור קבוצה או איש קשר');
+          if (body.rowid !== undefined ? !Number.isSafeInteger(body.rowid) : typeof body.id !== 'string') throw new Error('המזהה לא תקין');
+          const id = body.rowid !== undefined ? (await db.getChatByRowid(body.rowid))?.chat_id : body.id;
+          if (action === 'scope') {
+            if (typeof body.enabled !== 'boolean') throw new Error('צריך לבחור הפעלה או כיבוי');
+            return send(res, 200, await k.setScope(kind, id, body.enabled));
+          }
+          if (action === 'collect') return send(res, 200, await k.collect(kind, id));
+          if (action === 'forget') return send(res, 200, await k.forget(kind, id));
+          if (body.text !== undefined && typeof body.text !== 'string') throw new Error('הטקסט לא תקין');
+          if (action === 'facts') return send(res, 200, answer(await k.addFact(kind, id, body.text)));
+          for (const flag of [body.confirm, body.remove]) if (flag !== undefined && typeof flag !== 'boolean') throw new Error('הבקשה לא תקינה');
+          if (body.remove && (body.confirm || body.text !== undefined)) throw new Error('אפשר לתקן או למחוק, לא שניהם יחד');
+          return send(res, 200, answer(await k.updateFact(Number(factId), { text: body.text, confirm: body.confirm, remove: body.remove, within: { kind, id } })));
+        } catch (err) { return send(res, 400, { error: err.message }); }
       }
+      // POST /api/chats/:rowid/learn - read what is new in this chat now
       if (req.method === 'POST' && parts[0] === 'api' && parts[1] === 'chats' && parts[3] === 'learn') {
         const chat = await db.getChatByRowid(Number(parts[2]));
         if (!chat) return send(res, 404, { error: 'chat not found' });
-        const text = await memory.learnGroup(chat);
-        return send(res, 200, { group_profile: text || null, error: text ? undefined : 'מעט מדי הודעות כדי ללמוד את אופי השיחה (צריך לפחות 15)' });
+        try { return send(res, 200, await memory.learnChat(chat)); } catch (err) { return send(res, 400, { error: err.message }); }
       }
 
       // Gallery: GET /api/gallery?kind=people|other|all&chat=<rowid>&before=<ts>
@@ -800,6 +885,8 @@ function startWebServer({ waLink = () => null, db, events, calendar, summarizeCh
     }
   });
   server.listen(PORT, HOST, () => log(`Web dashboard: http://localhost:${PORT}`));
+  // Downloads and the one-click setup that a restart interrupted carry on by themselves.
+  if (localai?.resumePending) localai.resumePending({ onSetupReady: switchToBuiltin }).catch((e) => logError(`Local AI resume failed: ${e.message}`));
   return server;
 }
 

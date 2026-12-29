@@ -71,6 +71,9 @@ test('contacts: saved name beats push name; nameless contacts are dropped', () =
   assert.deepStrictEqual(normalizeContact({ id: DM, name: 'Dana', notify: 'D', lid: '1@lid' }), { id: DM, alt: '1@lid', name: 'Dana', saved: true });
   assert.deepStrictEqual(normalizeContact({ id: DM, notify: 'D' }), { id: DM, alt: null, name: 'D', saved: false });
   assert.strictEqual(normalizeContact({ id: DM }), null);
+  // Regression: a contact that arrives under its LID keeps the phone number, which is what the chat is named by.
+  assert.deepStrictEqual(normalizeContact({ id: '1@lid', name: 'Dana', lid: '1@lid', phoneNumber: DM }), { id: '1@lid', alt: DM, name: 'Dana', saved: true });
+  assert.strictEqual(normalizeContact({ id: DM, name: 'Dana', lid: '1@lid', phoneNumber: DM }).alt, '1@lid');
   assert.strictEqual(normalizeContact(null), null);
 });
 

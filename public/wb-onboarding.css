@@ -1,0 +1,31 @@
+/* Only the new onboarding screen. Approved dashboard assets are untouched. */
+#setupOverlay:not(.hidden){
+ display:grid;grid-template-columns:minmax(0,1fr);align-items:start;justify-items:center;
+ padding:12px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+ background:#10261de8 url('/public/wb-cast-background.svg') center/cover fixed no-repeat;
+}
+#setupOverlay .setup-box{width:100%;max-width:780px;min-width:0;box-sizing:border-box;padding:22px 26px!important;overflow-wrap:anywhere;margin:auto}
+#setupOverlay .setup-box h2{line-height:1.25}
+#setupOverlay .setup-box .meta,#setupOverlay .setup-box .setup-note{overflow-wrap:anywhere}
+#setupOverlay .setup-box .st-opts{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#setupOverlay .setup-box .st-opt{min-width:0;padding:10px 12px;padding-inline-start:31px;overflow-wrap:anywhere;}
+#setupOverlay .setup-box .st-opt input[type=radio]{position:absolute;inset-inline-start:10px;top:16px;width:15px;height:15px;opacity:1;pointer-events:auto;accent-color:#bce96f}
+#setupOverlay .setup-box .st-opt:has(input:checked){border-color:#c6ef82!important;background:#37623ba8!important;outline:1px solid #c6ef82}
+#setupOverlay .setup-box .st-opt:has(input:disabled){background:#14342c88!important;border-style:dashed;border-color:#94ad9870!important;cursor:not-allowed;color:#bfd1bd}
+#setupOverlay .setup-box .st-opt:has(input:disabled) b{color:#cbd9c8}
+#setupOverlay .setup-box .st-row{flex-wrap:wrap;min-width:0}
+#setupOverlay .setup-box :is(.field,select,button){max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#setupOverlay #setupFolder{flex:1 1 165px;width:auto;min-height:44px}
+#setupOverlay .setup-box .setup-actions{gap:8px}
+#setupOverlay #setupBody>.setup-actions:last-child{position:sticky;bottom:-2px;z-index:2;padding:8px 0 4px;background:#163d2aef;border-radius:11px;box-shadow:0 -3px 16px #10291c66}
+@media(max-width:700px){
+ #setupOverlay:not(.hidden){padding:8px;background-image:url('/public/wb-cast-background-mobile.svg')}
+ #setupOverlay .setup-box{max-width:100%;padding:18px 14px!important;margin:0}
+ #setupOverlay .setup-box .st-opts{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #setupOverlay .setup-box .st-opt{padding:9px 8px;padding-inline-start:29px;border-radius:12px;}
+ #setupOverlay .setup-box .st-opt b{font-size:14px}
+ #setupOverlay .setup-box .st-opt span{font-size:11px;line-height:1.4}
+ #setupOverlay .setup-box .setup-actions button{flex:1 1 110px}
+ #setupOverlay #setupBody>.setup-actions:last-child{bottom:0}
+}
+html:has(#setupOverlay:not(.hidden)),body:has(#setupOverlay:not(.hidden)){overflow:hidden!important;}

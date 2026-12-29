@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="8" y1="7" x2="19.453" y2="19.271" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="8" y1="7" x2="21.835" y2="18.859" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>act-copy.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M10 7 L18 7 C19.105 7 20 7.895 20 9 L20 19 C20 20.105 19.105 21 18 21 L10 21 C8.895 21 8 20.105 8 19 L8 9 C8 7.895 8.895 7 10 7 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M15 7 L15 5 C15 3.895 14.105 3 13 3 L5 3 C3.895 3 3 3.895 3 5 L3 15 C3 16.105 3.895 17 5 17 L8 17" fill="none" stroke="#d2f1ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

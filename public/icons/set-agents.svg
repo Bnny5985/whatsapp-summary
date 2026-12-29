@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="4" y1="6" x2="13.742" y2="20.988" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="4" y1="6" x2="16.725" y2="21.661" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>set-agents.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M8 6 L16 6 C18.209 6 20 7.791 20 10 L20 15 C20 17.209 18.209 19 16 19 L8 19 C5.791 19 4 17.209 4 15 L4 10 C4 7.791 5.791 6 8 6 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M12 3 L12 6 M9 15 L15 15 M2 11 L4 11 M20 11 L22 11" fill="none" stroke="#d2f1ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="8.5" cy="10.5" r="1" fill="#d6f79a"/>
+    <circle cx="15.5" cy="10.5" r="1" fill="#d6f79a"/>
+  </g>
+</svg>

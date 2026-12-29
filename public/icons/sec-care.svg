@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="linear-gradient-1" x1="4.646" y1="3.757" x2="14.723" y2="16.354" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e1f9af" stop-opacity="0.65"/>
+      <stop offset="0.46" stop-color="#65d6a0" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#209d60" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient-2" x1="4.646" y1="3.757" x2="17.243" y2="16.354" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efffde"/>
+      <stop offset="0.53" stop-color="#c6ed8b"/>
+      <stop offset="1" stop-color="#51c68c"/>
+    </linearGradient>
+  </defs>
+  <title>sec-care.svg</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M6 15 C5.139 14.241 4.646 13.148 4.646 12 C4.646 10.852 5.139 9.759 6 9 L10 5 C11.657 3.343 14.343 3.343 16 5 C17.657 6.657 17.657 9.343 16 11 L12 15 C11.241 15.861 10.148 16.354 9 16.354 C7.852 16.354 6.759 15.861 6 15 Z" fill="url(#linear-gradient-1)" stroke="url(#linear-gradient-2)" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="8" y1="10" x2="14" y2="16" fill="none" stroke="#d2f1ab" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -12,11 +12,11 @@
     "dist:mac": "npm run build:engine && electron-builder --mac dmg --publish never"
   },
   "devDependencies": {
-    "electron": "45.3.3",
+    "electron": "45.8.2",
     "electron-builder": "26.18.0"
   },
   "allowScripts": {
-    "electron@45.3.3": true
+    "electron@45.8.2": true
   },
   "author": "WhatsApp Summary",
   "build": {
@@ -81,5 +81,11 @@
       "writeUpdateInfo": false
     }
   },
-  "license": "GPL-3.0-only"
+  "license": "GPL-3.0-only",
+  "overrides": {
+    "tar": "8.0.2",
+    "app-builder-lib": {
+      "semver": "7.8.6"
+    }
+  }
 }

@@ -8,7 +8,7 @@ You need Node.js 22 or newer. Rust is needed only for the phone bridge and the i
 
 ```bash
 npm ci
-npm --prefix wa ci --ignore-scripts
+npm --prefix wa ci --omit=peer --ignore-scripts
 npm test
 npm --prefix wa test
 npm --prefix app test

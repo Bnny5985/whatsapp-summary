@@ -55,16 +55,15 @@ for (const f of ENGINE_FILES.filter((x) => x.endsWith('.js'))) {
   }
 }
 
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const dependencies = Object.fromEntries(Object.entries(pkg.dependencies).filter(([name]) => !NOT_SHIPPED.includes(name)));
-fs.writeFileSync(path.join(OUT, 'package.json'), `${JSON.stringify({
-  name: 'whatsapp-summary-engine', version: pkg.version, private: true, main: 'index.js', type: 'commonjs',
-  dependencies,
-  allowScripts: Object.fromEntries(Object.entries(pkg.allowScripts || {}).filter(([k]) => k.startsWith('sqlite3@'))),
-}, null, 2)}\n`);
+// Use the exact audited dependency tree and its overrides; do not independently resolve ranges during packaging.
+if (NOT_SHIPPED.length) throw new Error('Update the shipped lockfile explicitly before filtering dependencies');
+for (const file of ['package.json', 'package-lock.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) {
+  fs.copyFileSync(path.join(ROOT, file), path.join(OUT, file));
+}
+run('npm ci --omit=dev --no-audit --no-fund', OUT);
+run('npm ci --omit=dev --omit=peer --ignore-scripts --no-audit --no-fund', path.join(OUT, 'wa')); // Baileys: exact pinned version, no install scripts
 
-run('npm install --omit=dev --no-audit --no-fund', OUT);
-run('npm ci --omit=dev --ignore-scripts --no-audit --no-fund', path.join(OUT, 'wa')); // Baileys: exact pinned version, no install scripts
+run('node scripts/collect-third-party-notices.js', ROOT);
 
 // The database driver is native code: make sure the ready-made binary for this system really arrived.
 const nodeFiles = [];

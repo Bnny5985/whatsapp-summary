@@ -1,0 +1,47 @@
+[
+  {
+    "file": "iroh-LICENSE-MIT.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/iroh/ea3bbb6ab41fa23816d7f9e3220ab77d444435b2/LICENSE-MIT",
+    "sha256": "F169ADB8124D3B005416D8485D00777C9A7BDD9099982C52A4493F9732E6D050"
+  },
+  {
+    "file": "iroh-LICENSE-APACHE.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/iroh/ea3bbb6ab41fa23816d7f9e3220ab77d444435b2/LICENSE-APACHE",
+    "sha256": "903131E2786F073A942FBF8FAE122D9E576E4DAD758C6DA7F9F2BA58FD8611AB"
+  },
+  {
+    "file": "iroh-metrics-LICENSE-MIT.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/iroh-metrics/a9afb7cd49bb3804fffefec61647993851f9b8c8/LICENSE-MIT",
+    "sha256": "339060C99D5C80C2742CAE417F765980AFE6B0149A78F959BBF2A79F19AB3AF5"
+  },
+  {
+    "file": "iroh-metrics-LICENSE-APACHE.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/iroh-metrics/a9afb7cd49bb3804fffefec61647993851f9b8c8/LICENSE-APACHE",
+    "sha256": "7953AD8CEBF4E01199521A5FAA221EF59BEC5CEE0A9856B179590613A8560CBC"
+  },
+  {
+    "file": "n0-error-LICENSE-MIT.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/n0-error/43c4be4c27ad4601b722ad2b97dc85b768756ac9/LICENSE-MIT",
+    "sha256": "339060C99D5C80C2742CAE417F765980AFE6B0149A78F959BBF2A79F19AB3AF5"
+  },
+  {
+    "file": "n0-error-LICENSE-APACHE.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/n0-error/43c4be4c27ad4601b722ad2b97dc85b768756ac9/LICENSE-APACHE",
+    "sha256": "7953AD8CEBF4E01199521A5FAA221EF59BEC5CEE0A9856B179590613A8560CBC"
+  },
+  {
+    "file": "net-tools-LICENSE-MIT.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/net-tools/334793cfdaf3487db0c721b9312179a8ae3b0dcb/LICENSE-MIT",
+    "sha256": "33616EC4C88B6E00DE66E6C06F1A55D80BB32A9D7939F3AA83D28E673A1ADCAE"
+  },
+  {
+    "file": "net-tools-LICENSE-APACHE.txt",
+    "source": "https://raw.githubusercontent.com/n0-computer/net-tools/334793cfdaf3487db0c721b9312179a8ae3b0dcb/LICENSE-APACHE",
+    "sha256": "7986218EC4EA89DE3511A843AE27FEA2584A525036C220FF7B26589179F07888"
+  },
+  {
+    "file": "qrcode-generator-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8/LICENSE",
+    "sha256": "3A850FA5F08101DB6F40676C2786E10BD2CD5FFF7B12FFDF1E0C434D4E49D90C"
+  }
+]

@@ -4,7 +4,7 @@
 
 Summarize selected WhatsApp conversations on your own computer, organize explicit tasks and events, and keep an opt-in, source-backed memory separately for groups and contacts. The app uses local models by default; cloud providers are optional and require configuration. It does not send messages or automatically mark them as read. This project is independent of WhatsApp and Meta.
 
-**Status:** the Windows Beta 8 security-updated candidate was built locally (unsigned) with Electron 45.8.2; 321 JavaScript tests and 15 Rust bridge tests passed, one known Windows stand-in test skipped. The browser-rendered desktop and mobile responsive UI below was checked with invented data, not an actual WhatsApp account. Android companion 0.3.1 is a separate existing release; compatibility with Beta 8 still needs a paired-device test. macOS Beta 8 is not yet verified. See [releases](../../releases) for available downloads, [contribution guide](CONTRIBUTING.md), [security and privacy](SECURITY.md), and [release notes](docs/release-notes/v0.3.0-beta.8.md). Do not treat this beta as a production-ready encrypted archive.
+**Status:** the Windows Beta 8 security-updated candidate was built locally (unsigned) with Electron 45.8.2 and Baileys 7.3.1; 321 JavaScript tests and 15 Rust bridge tests passed, one known Windows stand-in test skipped. The browser-rendered desktop and mobile responsive UI below was checked with invented data, not an actual WhatsApp account. Android companion 0.3.1 is a separate existing release; compatibility with Beta 8 still needs a paired-device test. macOS Beta 8 is not yet verified. See [releases](../../releases) for available downloads, [contribution guide](CONTRIBUTING.md), [security and privacy](SECURITY.md), and [release notes](docs/release-notes/v0.3.0-beta.8.md). Do not treat this beta as a production-ready encrypted archive.
 
 ## Screenshots — Beta 8 build, simulated data
 
@@ -176,7 +176,7 @@ The phone-app tests drive the real bridge, so build it first (`cargo build` in `
 
 See [CONTRIBUTING.md](CONTRIBUTING.md); report security problems as described in [SECURITY.md](SECURITY.md).
 
-The project-owned source is licensed under [GPL-3.0-only](LICENSE). Third-party components retain their original licences, including GPL-3.0 libsignal, MIT Baileys, and the SIL Open Font License for Rubik. See [third-party notices](THIRD-PARTY-NOTICES.md). The Beta 8 binary is not yet a public release; packaging notices, corresponding-source availability and dependency security are being reviewed. Automated release workflows still need an update; do not create a release tag from this review branch. The runtime dependency audit reported no findings on 29 December 2026; six moderate build-tool findings remain. Packaged runtime and responsive synthetic UI checks passed.
+The project-owned source is licensed under [GPL-3.0-only](LICENSE). Third-party components retain their original licences, including MIT Baileys 7.3.1 and libsignal 7.0.1, and the SIL Open Font License for Rubik. See [third-party notices](THIRD-PARTY-NOTICES.md). The Beta 8 binary is not yet a public release; packaging notices, corresponding-source availability and dependency security are being reviewed. Automated release workflows still need an update; do not create a release tag from this review branch. The runtime dependency audit reported no findings on 29 December 2026; six moderate build-tool findings remain. Packaged runtime and responsive synthetic UI checks passed.
 
 ### Notes
 

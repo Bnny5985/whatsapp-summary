@@ -43,5 +43,15 @@
     "file": "qrcode-generator-LICENSE.txt",
     "source": "https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8/LICENSE",
     "sha256": "3A850FA5F08101DB6F40676C2786E10BD2CD5FFF7B12FFDF1E0C434D4E49D90C"
+  },
+  {
+    "file": "baileys-core-LICENSE.txt",
+    "source": "https://raw.githubusercontent.com/WhiskeySockets/Baileys/7488b13da32ae363dcb39d90e3354d720d2a7e0f/packages/baileys/LICENSE",
+    "sha256": "7DE58F2D05311A1966AF48B13494F05A9B58165A169FB057BFECEB3891D8E833"
+  },
+  {
+    "file": "enum-assoc-LICENSE-APACHE.txt",
+    "source": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+    "sha256": "CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30"
   }
 ]
